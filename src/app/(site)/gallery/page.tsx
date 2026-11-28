@@ -16,6 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: `Gallery | ${(await getSettings()).companyName}`,
     alternates: { canonical: `${siteOrigin()}/gallery/` },
+    robots: { index: true, follow: true },
   };
 }
 
@@ -26,7 +27,9 @@ export default async function GalleryPage() {
   ]);
   const rawSummary = page?.summary?.trim() ?? "";
   const summary =
-    rawSummary.length > 40 && rawSummary.length < 180 && /[.!?]/.test(rawSummary)
+    rawSummary.length > 40 &&
+    rawSummary.length < 180 &&
+    /[.!?]/.test(rawSummary)
       ? rawSummary
       : "A closer look at our manufacturing capabilities, hydraulic systems, installations and engineering work.";
   const cards: GalleryCard[] = items.map((item) => ({
@@ -34,7 +37,11 @@ export default async function GalleryPage() {
     title: item.title,
     caption: item.caption,
     src: item.media ? mediaDeliveryUrl(item.media) : null,
-    kind: !item.media ? "empty" : isVideoMimeType(item.media.mimeType) ? "video" : "image",
+    kind: !item.media
+      ? "empty"
+      : isVideoMimeType(item.media.mimeType)
+        ? "video"
+        : "image",
   }));
 
   return (

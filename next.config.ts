@@ -1,11 +1,13 @@
 import type { NextConfig } from "next";
 
 const remotePatterns: NonNullable<NextConfig["images"]>["remotePatterns"] = [];
+
 const publicMedia = process.env.R2_PUBLIC_URL;
 
 if (publicMedia) {
   try {
     const url = new URL(publicMedia);
+
     remotePatterns.push({
       protocol: url.protocol.replace(":", "") as "http" | "https",
       hostname: url.hostname,
@@ -18,8 +20,34 @@ if (publicMedia) {
 const nextConfig: NextConfig = {
   reactCompiler: true,
   trailingSlash: true,
-  serverExternalPackages: ["postgres", "bcryptjs", "sanitize-html"],
-  images: { remotePatterns },
+  devIndicators: false,
+
+  experimental: {
+    // Product records can contain long imported HTML plus tables and gallery
+    // metadata. Keep valid CMS saves comfortably above the 1 MB default.
+    serverActions: { bodySizeLimit: "5mb" },
+  },
+
+  serverExternalPackages: ["postgres", "bcryptjs", "web-push"],
+
+  images: {
+    remotePatterns,
+  },
+
+  // Prevent search engines from indexing the entire site
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          {
+            key: "X-Robots-Tag",
+            value: "noindex, nofollow",
+          },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

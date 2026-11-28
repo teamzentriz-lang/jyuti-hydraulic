@@ -9,7 +9,9 @@ import { OpenPdfInNewTab } from "@/components/site/open-pdf-tab";
 import { PageSectionsView } from "@/components/site/page-sections-view";
 import { ProductCard } from "@/components/site/product-card";
 import { RichTextHtml } from "@/components/site/rich-text-html";
+import { cleanPublicTitle } from "@/lib/cms/clean-copy";
 import type { PublishedContent } from "@/lib/cms/published-content";
+import { mediaDeliveryUrl } from "@/lib/media-url";
 import { publicPath, siteOrigin } from "@/lib/paths";
 import type { MediaItem } from "@/lib/cms/queries";
 
@@ -36,7 +38,11 @@ export function ContentView({
 }) {
   if (content.kind === "product") return <ProductDetail content={content} />;
   if (content.kind === "category") return <CategoryListing content={content} />;
-  if (content.kind === "post" || content.kind === "location" || content.kind === "export") {
+  if (
+    content.kind === "post" ||
+    content.kind === "location" ||
+    content.kind === "export"
+  ) {
     return <StoryView content={content} />;
   }
   if (
@@ -58,9 +64,9 @@ export function ContentView({
     <main className={`content-page content-page--${content.kind}`}>
       <div className="site-page-banner">
         <div className="site-container page-banner-inner">
-          <p className="page-kicker">Jyoti Hydraulic / {content.kind}</p>
+          <p className="page-kicker">Jyoti Hydraulic</p>
           <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
-            {content.title}
+            {cleanPublicTitle(content.title)}
           </h1>
           {bannerSummary ? (
             <p className="mt-3 max-w-3xl text-base leading-7 text-white/85">
@@ -105,7 +111,7 @@ export function ContentView({
           </p>
         ) : null}
 
-        {content.body.trim() && !isCatalogue ? (
+        {content.body.trim() ? (
           <RichTextHtml
             html={content.body}
             className="rich-text mt-8 max-w-3xl"
@@ -292,14 +298,13 @@ export function ContentView({
           <section className="mt-12">
             <h2 className="text-xl font-semibold text-navy">Gallery</h2>
             <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {content.gallery
-                .map((item) => (
-                  <CmsImage
-                    key={item.id}
-                    item={item}
-                    className="aspect-[4/3] w-full rounded-lg border border-line object-cover"
-                  />
-                ))}
+              {content.gallery.map((item) => (
+                <CmsImage
+                  key={item.id}
+                  item={item}
+                  className="aspect-[4/3] w-full rounded-lg border border-line object-cover"
+                />
+              ))}
             </div>
           </section>
         ) : null}
@@ -504,10 +509,14 @@ export function ContentView({
             </ul>
           </section>
         ) : null}
-
       </div>
     </main>
   );
+}
+
+function absoluteUrl(url: string) {
+  if (/^https?:\/\//i.test(url)) return url;
+  return `${siteOrigin()}${url.startsWith("/") ? url : `/${url}`}`;
 }
 
 export function contentMetadata(
@@ -516,11 +525,47 @@ export function contentMetadata(
 ) {
   const title = content.seoTitle || content.title;
   const description = content.seoDescription || content.summary || undefined;
-  const url = `${siteOrigin()}${publicPath(content.path)}`;
+  const defaultUrl = `${siteOrigin()}${publicPath(content.path)}`;
+  const url = content.canonicalUrl?.trim() || defaultUrl;
+  const visual =
+    content.ogImage ??
+    content.gallery?.[0] ??
+    content.image ??
+    content.cover ??
+    content.hero ??
+    null;
+  const image = visual ? absoluteUrl(mediaDeliveryUrl(visual)) : undefined;
+  const twitterImage = content.twitterImage
+    ? absoluteUrl(mediaDeliveryUrl(content.twitterImage))
+    : image;
+  const keywords = content.focusKeyword
+    ?.split(",")
+    .map((keyword) => keyword.trim())
+    .filter(Boolean);
   return {
     title,
     description,
+    keywords: keywords?.length ? keywords : [companyName, content.title],
     alternates: { canonical: url },
-    openGraph: { title, description, siteName: companyName, url },
+    authors: [{ name: companyName, url: siteOrigin() }],
+    robots: {
+      index: content.robotsIndex ?? true,
+      follow: content.robotsFollow ?? true,
+    },
+    openGraph: {
+      type: "website" as const,
+      title: content.ogTitle || title,
+      description: content.ogDescription || description,
+      siteName: companyName,
+      url,
+      images: image ? [{ url: image }] : undefined,
+    },
+    twitter: {
+      card: twitterImage ? "summary_large_image" : "summary",
+      title: content.twitterTitle || content.ogTitle || title,
+      description:
+        content.twitterDescription || content.ogDescription || description,
+      images: twitterImage ? [twitterImage] : undefined,
+    },
   };
 }

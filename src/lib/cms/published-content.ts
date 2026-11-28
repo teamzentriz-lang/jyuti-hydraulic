@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   exportPages,
@@ -7,18 +7,21 @@ import {
   pages,
   posts,
   productCategories,
+  productCategoryAssignments,
   productImages,
   products,
   routes,
   type SpecRow,
 } from "@/db/schema";
 import {
+  loadContentFaqs,
   loadPageSections,
   loadProductPayload,
   type PageSectionPayload,
 } from "@/lib/cms/entity-data";
 import { mediaItems, type MediaItem } from "@/lib/cms/queries";
 import { mediaDeliveryUrl } from "@/lib/media-url";
+import { normalizeLocationBody, normalizeSeoDescription, removeLegacyBlogEmbed } from "@/lib/cms/product-article";
 import type { RouteKind } from "@/lib/paths";
 
 type Db = ReturnType<typeof getDb>;
@@ -70,10 +73,24 @@ export type PublishedContent = {
   kind: RouteKind;
   path: string;
   title: string;
+  subtitle?: string | null;
   seoTitle: string | null;
   seoDescription: string | null;
+  focusKeyword?: string | null;
+  canonicalUrl?: string | null;
+  ogTitle?: string | null;
+  ogDescription?: string | null;
+  ogImage?: MediaItem | null;
+  twitterTitle?: string | null;
+  twitterDescription?: string | null;
+  twitterImage?: MediaItem | null;
   body: string;
   summary?: string;
+  brand?: string | null;
+  modelNumber?: string | null;
+  stock?: string | null;
+  rating?: number | null;
+  shippingArea?: string | null;
   hero?: MediaItem | null;
   cover?: MediaItem | null;
   image?: MediaItem | null;
@@ -96,6 +113,8 @@ export type PublishedContent = {
     path: string;
     summary: string;
     image: MediaItem | null;
+    fallbackImageUrl?: string | null;
+    fallbackImageAlt?: string;
   }[];
   categoryProducts?: {
     id: string;
@@ -114,9 +133,17 @@ export type PublishedContent = {
   contentTables?: PublishedContentTable[];
   technicalTables?: PublishedTechnicalTable[];
   documents?: PublishedDocument[];
+  relatedPostIds?: string[];
+  parent?: { title: string; path: string } | null;
+  robotsIndex?: boolean;
+  robotsFollow?: boolean;
 };
 
 type PublishedTarget = { kind: RouteKind; entityId: string };
+
+async function optionalMedia(id: string | null) {
+  return id ? ((await mediaItems([id]))[0] ?? null) : null;
+}
 
 export async function findPublishedTarget(
   db: Db,
@@ -230,30 +257,71 @@ function productDetailBlocks(row: typeof products.$inferSelect): DetailBlock[] {
   });
 }
 
-async function categoryProductCards(db: Db, categoryId: string) {
-  const productRows = await db
-    .select({
-      id: products.id,
-      title: products.title,
-      path: products.path,
-      summary: products.summary,
-    })
-    .from(products)
-    .where(
-      and(
-        eq(products.categoryId, categoryId),
-        eq(products.status, "published"),
-      ),
-    )
-    .orderBy(asc(products.sortOrder), asc(products.title));
+async function categoryProductCards(
+  db: Db,
+  categoryId: string,
+) {
+  const [assignmentTable] = await db.execute<{ tableName: string | null }>(
+    sql`select to_regclass('public.product_category_assignments') as "tableName"`,
+  );
+  const fields = {
+    id: products.id,
+    title: products.title,
+    path: products.path,
+    summary: products.summary,
+    featuredImageId: products.featuredImageId,
+    thumbnailId: products.thumbnailId,
+  };
+  const productRows = assignmentTable?.tableName
+    ? await db
+        .selectDistinct(fields)
+        .from(products)
+        .leftJoin(
+          productCategoryAssignments,
+          eq(productCategoryAssignments.productId, products.id),
+        )
+        .where(
+          and(
+            or(
+              eq(products.categoryId, categoryId),
+              eq(products.subCategoryId, categoryId),
+              eq(productCategoryAssignments.categoryId, categoryId),
+            ),
+            eq(products.status, "published"),
+          ),
+        )
+        .orderBy(asc(products.sortOrder), asc(products.title))
+    : await db
+        .select(fields)
+        .from(products)
+        .where(
+          and(
+            or(
+              eq(products.categoryId, categoryId),
+              eq(products.subCategoryId, categoryId),
+            ),
+            eq(products.status, "published"),
+          ),
+        )
+        .orderBy(asc(products.sortOrder), asc(products.title));
 
   if (!productRows.length) return [];
 
-  const images = await db
+  const directMedia = await mediaItems(
+    productRows.flatMap((row) =>
+      row.thumbnailId || row.featuredImageId
+        ? [row.thumbnailId || row.featuredImageId!]
+        : [],
+    ),
+  );
+  const directMediaById = new Map(directMedia.map((item) => [item.id, item]));
+
+  const galleryImages = await db
     .select({
       productId: productImages.productId,
       mediaId: media.id,
       url: media.url,
+      legacyUrl: media.legacyUrl,
       alt: media.alt,
     })
     .from(productImages)
@@ -267,21 +335,31 @@ async function categoryProductCards(db: Db, categoryId: string) {
     .orderBy(asc(productImages.sortOrder));
 
   const imageByProduct = new Map<string, { url: string; alt: string }>();
-  for (const row of images) {
+  for (const row of galleryImages) {
     if (!imageByProduct.has(row.productId)) {
       imageByProduct.set(row.productId, {
-        url: mediaDeliveryUrl({ id: row.mediaId, url: row.url }),
+        url: mediaDeliveryUrl({ id: row.mediaId, url: row.url, legacyUrl: row.legacyUrl }),
         alt: row.alt ?? "",
       });
     }
   }
 
   return productRows.map((row) => {
-    const image = imageByProduct.get(row.id);
+    const directImage = directMediaById.get(
+      row.thumbnailId || row.featuredImageId || "",
+    );
+    const galleryImage = imageByProduct.get(row.id);
+    const imageUrl = directImage
+      ? mediaDeliveryUrl(directImage)
+      : (galleryImage?.url ?? null);
+    const imageAlt = directImage?.alt || galleryImage?.alt || row.title;
     return {
-      ...row,
-      imageUrl: image?.url ?? null,
-      imageAlt: image?.alt || row.title,
+      id: row.id,
+      title: row.title,
+      path: row.path,
+      summary: row.summary,
+      imageUrl,
+      imageAlt,
     };
   });
 }
@@ -348,6 +426,7 @@ async function loadProductExtras(
       })),
     gallery: await mediaItems(payload.galleryMediaIds),
     relatedProductIds: payload.relatedProducts,
+    relatedPostIds: payload.relatedPosts.map((item) => item.postId),
   };
 }
 
@@ -364,9 +443,11 @@ export async function buildPublishedContent(
       .where(eq(pages.id, entityId))
       .limit(1);
     if (!row || row.status !== "published") return null;
-    const hero = row.heroMediaId
-      ? (await mediaItems([row.heroMediaId]))[0]
-      : null;
+    const [hero, ogImage, twitterImage] = await Promise.all([
+      optionalMedia(row.heroMediaId),
+      optionalMedia(row.ogImageId),
+      optionalMedia(row.twitterImageId),
+    ]);
     const sections = await hydratePageSections(
       await loadPageSections(entityId),
     );
@@ -376,7 +457,15 @@ export async function buildPublishedContent(
       title: row.title,
       seoTitle: row.seoTitle,
       seoDescription: row.seoDescription,
-      body: row.body,
+      focusKeyword: row.focusKeyword,
+      canonicalUrl: row.canonicalUrl,
+      ogTitle: row.ogTitle,
+      ogDescription: row.ogDescription,
+      ogImage,
+      twitterTitle: row.twitterTitle,
+      twitterDescription: row.twitterDescription,
+      twitterImage,
+      body: removeLegacyBlogEmbed(row.body),
       summary: row.excerpt || row.shortDescription || undefined,
       hero,
       sections,
@@ -390,21 +479,40 @@ export async function buildPublishedContent(
       .where(eq(posts.id, entityId))
       .limit(1);
     if (!row || row.status !== "published") return null;
-    const cover = row.coverMediaId
-      ? (await mediaItems([row.coverMediaId]))[0]
-      : null;
+    const [cover, ogImage, twitterImage] = await Promise.all([
+      optionalMedia(row.coverMediaId),
+      optionalMedia(row.ogImageId),
+      optionalMedia(row.twitterImageId),
+    ]);
     return {
       kind,
       path: row.path,
       title: row.title,
       seoTitle: row.seoTitle,
       seoDescription: row.seoDescription,
+      focusKeyword: row.focusKeyword,
+      canonicalUrl: row.canonicalUrl,
+      ogTitle: row.ogTitle,
+      ogDescription: row.ogDescription,
+      ogImage,
+      twitterImage,
       body: row.body,
       summary: row.excerpt,
       cover,
-      meta: row.publishedAt
-        ? { publishedAt: row.publishedAt.toISOString() }
-        : undefined,
+      meta: {
+        ...(row.publishedAt ? { publishedAt: row.publishedAt.toISOString() } : {}),
+        ...(row.updatedAt ? { updatedAt: row.updatedAt.toISOString() } : {}),
+        ...(row.updatedDateText ? { updatedDateText: row.updatedDateText } : {}),
+        ...(row.author ? { author: row.author } : {}),
+        ...(row.authorRole ? { authorRole: row.authorRole } : {}),
+        ...(row.authorUrl ? { authorUrl: row.authorUrl } : {}),
+        ...(row.reviewedByName ? { reviewedByName: row.reviewedByName } : {}),
+        ...(row.reviewedByRole ? { reviewedByRole: row.reviewedByRole } : {}),
+        ...(row.reviewedByUrl ? { reviewedByUrl: row.reviewedByUrl } : {}),
+        ...(row.verifiedByName ? { verifiedByName: row.verifiedByName } : {}),
+        ...(row.verifiedByRole ? { verifiedByRole: row.verifiedByRole } : {}),
+        ...(row.verifiedByUrl ? { verifiedByUrl: row.verifiedByUrl } : {}),
+      },
     };
   }
 
@@ -415,7 +523,10 @@ export async function buildPublishedContent(
       .where(eq(productCategories.id, entityId))
       .limit(1);
     if (!row || row.status !== "published") return null;
-    const image = row.imageId ? (await mediaItems([row.imageId]))[0] : null;
+    const [image, ogImage] = await Promise.all([
+      optionalMedia(row.imageId),
+      optionalMedia(row.ogImageId),
+    ]);
     const childCategoryRows = await db
       .select({
         id: productCategories.id,
@@ -441,10 +552,19 @@ export async function buildPublishedContent(
       ),
     );
     const childMediaById = new Map(childMedia.map((item) => [item.id, item]));
-    const childCategories = childCategoryRows.map(
-      ({ imageId, thumbnailId, ...item }) => ({
-        ...item,
-        image: childMediaById.get(thumbnailId || imageId || "") ?? null,
+    const childCategories = await Promise.all(
+      childCategoryRows.map(async ({ imageId, thumbnailId, ...item }) => {
+        const categoryImage =
+          childMediaById.get(thumbnailId || imageId || "") ?? null;
+        if (categoryImage) return { ...item, image: categoryImage };
+
+        const [firstProduct] = await categoryProductCards(db, item.id);
+        return {
+          ...item,
+          image: null,
+          fallbackImageUrl: firstProduct?.imageUrl ?? null,
+          fallbackImageAlt: firstProduct?.imageAlt || item.title,
+        };
       }),
     );
     const filterCategories = await db
@@ -467,14 +587,27 @@ export async function buildPublishedContent(
       kind,
       path: row.path,
       title: row.title,
+      subtitle: row.subtitle || "ISO-9001:2015 Certified Company",
       seoTitle: row.seoTitle,
       seoDescription: row.seoDescription,
-      body: row.body,
+      focusKeyword: row.focusKeyword,
+      canonicalUrl: row.canonicalUrl,
+      ogImage,
+      body: removeLegacyBlogEmbed(row.body),
       summary: row.summary,
       image,
       childCategories,
       categoryProducts: await categoryProductCards(db, row.id),
       filterCategories,
+      faqs: (await loadContentFaqs("category", row.id))
+        .filter(
+          (item) =>
+            item.isActive && (item.question.trim() || item.answer.trim()),
+        )
+        .map((item) => ({
+          question: item.question,
+          answer: item.answer,
+        })),
     };
   }
 
@@ -520,6 +653,7 @@ export async function buildPublishedContent(
             productId: productImages.productId,
             mediaId: media.id,
             url: media.url,
+            legacyUrl: media.legacyUrl,
             alt: media.alt,
           })
           .from(productImages)
@@ -539,7 +673,7 @@ export async function buildPublishedContent(
     for (const image of relatedImages) {
       if (!relatedImageByProduct.has(image.productId)) {
         relatedImageByProduct.set(image.productId, {
-          url: mediaDeliveryUrl({ id: image.mediaId, url: image.url }),
+          url: mediaDeliveryUrl({ id: image.mediaId, url: image.url, legacyUrl: image.legacyUrl }),
           alt: image.alt ?? "",
         });
       }
@@ -547,16 +681,48 @@ export async function buildPublishedContent(
     const brochure = row.brochureMediaId
       ? (await mediaItems([row.brochureMediaId]))[0]
       : null;
+    const primaryProductImageId = row.featuredImageId || row.thumbnailId;
+    const primaryProductImage = primaryProductImageId
+      ? (await mediaItems([primaryProductImageId]))[0]
+      : null;
+    const productGallery =
+      primaryProductImage &&
+      !extras.gallery.some((item) => item.id === primaryProductImage.id)
+        ? [primaryProductImage, ...extras.gallery]
+        : extras.gallery;
+    const [parentCategory] = row.categoryId
+      ? await db
+          .select({
+            title: productCategories.title,
+            path: productCategories.path,
+          })
+          .from(productCategories)
+          .where(eq(productCategories.id, row.categoryId))
+          .limit(1)
+      : [];
     return {
       kind,
       path: row.path,
       title: row.title,
       seoTitle: row.seoTitle,
       seoDescription: row.seoDescription,
+      focusKeyword: row.focusKeyword,
+      canonicalUrl: row.canonicalUrl,
+      ogTitle: row.ogTitle,
+      ogDescription: row.ogDescription,
+      ogImage: await optionalMedia(row.ogImageId),
+      twitterTitle: row.twitterTitle,
+      twitterDescription: row.twitterDescription,
+      twitterImage: await optionalMedia(row.twitterImageId),
       body: row.body,
       summary: row.summary,
+      brand: row.brand,
+      modelNumber: row.modelNumber,
+      stock: row.stock,
+      rating: row.rating,
+      shippingArea: row.shippingArea,
       specs: extras.specs,
-      gallery: extras.gallery,
+      gallery: productGallery,
       related: relatedSorted.map((item) => {
         const image = relatedImageByProduct.get(item.id);
         return {
@@ -575,6 +741,9 @@ export async function buildPublishedContent(
       contentTables: extras.contentTables,
       technicalTables: extras.technicalTables,
       documents: extras.documents,
+      parent: parentCategory ?? null,
+      robotsIndex: row.robotsIndex,
+      robotsFollow: row.robotsFollow,
     };
   }
 
@@ -590,8 +759,8 @@ export async function buildPublishedContent(
       path: row.path,
       title: row.title,
       seoTitle: row.seoTitle,
-      seoDescription: row.seoDescription,
-      body: row.body,
+      seoDescription: normalizeSeoDescription(row.seoDescription),
+      body: normalizeLocationBody(row.body, row.locationName),
       meta: { locationName: row.locationName, region: row.region },
     };
   }
@@ -608,8 +777,8 @@ export async function buildPublishedContent(
       path: row.path,
       title: row.title,
       seoTitle: row.seoTitle,
-      seoDescription: row.seoDescription,
-      body: row.body,
+      seoDescription: normalizeSeoDescription(row.seoDescription),
+      body: normalizeLocationBody(row.body, row.country),
       meta: { country: row.country, productLine: row.productLine },
     };
   }
