@@ -143,7 +143,7 @@ export type PublishedContent = {
   documents?: PublishedDocument[];
   relatedPostIds?: string[];
   parent?: { title: string; path: string } | null;
-  liveCategoryMeta?: Record<string, string>;
+  liveSocialMeta?: Record<string, string>;
   robotsIndex?: boolean;
   robotsFollow?: boolean;
 };
@@ -663,7 +663,7 @@ export async function buildPublishedContent(
       twitterTitle: row.twitterTitle,
       twitterDescription: row.twitterDescription,
       twitterImage,
-      liveCategoryMeta: row.listingConfig.liveMeta as Record<string, string> | undefined,
+      liveSocialMeta: row.listingConfig.liveMeta as Record<string, string> | undefined,
       robotsIndex: row.robotsIndex,
       robotsFollow: row.robotsFollow,
       body: removeLegacyProductListing(removeLegacyBlogEmbed(row.body)),
@@ -841,7 +841,14 @@ export async function buildPublishedContent(
       title: row.title,
       seoTitle: row.seoTitle,
       seoDescription: normalizeSeoDescription(row.seoDescription),
+      focusKeyword: row.focusKeyword,
+      canonicalUrl: row.canonicalUrl,
+      robotsIndex: row.robotsIndex,
+      robotsFollow: row.robotsFollow,
       body: normalizeLocationBody(row.body, row.locationName),
+      ogTitle: row.ogTitle,
+      ogDescription: row.ogDescription,
+      ogImage: await optionalMedia(row.ogImageId),
       image: productImage,
       meta: {
         locationName: row.locationName,
@@ -864,9 +871,17 @@ export async function buildPublishedContent(
       title: row.title,
       seoTitle: row.seoTitle,
       seoDescription: normalizeSeoDescription(row.seoDescription),
+      focusKeyword: row.focusKeyword,
+      canonicalUrl: row.canonicalUrl,
+      robotsIndex: row.robotsIndex,
+      robotsFollow: row.robotsFollow,
       ogTitle: row.ogTitle,
       ogDescription: row.ogDescription,
       ogImage: await optionalMedia(row.ogImageId),
+      twitterTitle: row.twitterTitle,
+      twitterDescription: row.twitterDescription,
+      twitterImage: await optionalMedia(row.twitterImageId),
+      liveSocialMeta: row.sourceSocialMeta ?? undefined,
       body: normalizeLocationBody(row.body, row.country),
       image: productImage,
       meta: {

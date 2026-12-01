@@ -36,6 +36,13 @@
       "when": 1795564800000,
       "tag": "0004_category_social_metadata",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796083200000,
+      "tag": "0005_public_page_seo",
+      "breakpoints": true
     }
   ]
 }

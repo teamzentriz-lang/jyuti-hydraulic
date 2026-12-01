@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { Source_Sans_3 } from "next/font/google";
 import { getDb } from "@/db";
 import { pageHtmlOverrides, siteHtmlSettings } from "@/db/schema-cms";
-import { productCategories } from "@/db/schema";
+import { exportPages, productCategories } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 import { getHeaderSettings, getSettings, mediaItems } from "@/lib/cms/queries";
 import { siteOrigin } from "@/lib/paths";
@@ -59,7 +59,10 @@ async function publicHeadHtml() {
         .select({ path: pageHtmlOverrides.path, headerHtml: pageHtmlOverrides.headerHtml })
         .from(pageHtmlOverrides)
         .where(eq(pageHtmlOverrides.isActive, true)),
-      db.select({ type: sql<string | null>`${productCategories.listingConfig} #>> '{liveMeta,og:type}'` }).from(productCategories)
+      pathname.startsWith("/exports/")
+        ? db.select({ type: sql<string | null>`${exportPages.sourceSocialMeta} ->> 'og:type'` }).from(exportPages)
+          .where(and(eq(exportPages.path, pathname.slice(1)), eq(exportPages.status, "published"))).limit(1)
+        : db.select({ type: sql<string | null>`${productCategories.listingConfig} #>> '{liveMeta,og:type}'` }).from(productCategories)
         .where(and(eq(productCategories.path, pathname.slice(1)), eq(productCategories.status, "published"))).limit(1),
     ]);
     const matchingOverride = override.find(

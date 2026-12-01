@@ -98,7 +98,7 @@ function stripLocationBodyChrome(html: string) {
     .replace(/inquiry now/gi, "")
     .replace(/<(h[1-6])\b[^>]*>\s*ovierview\s*<\/\1>/gi, "<$1>Overview</$1>")
     .replace(
-      /<(h[1-6])\b[^>]*>\s*(?:contact\s+with\s+us|feel\s+free\s+to\s+write[\s\S]*?anytime)\s*<\/\1>/gi,
+      /<(h[1-6])\b[^>]*>\s*(?:contact\s+with\s+us|feel\s+free\s+to\s+write[^<]*?anytime)\s*<\/\1>/gi,
       "",
     )
     .replace(/<figure\b[^>]*>[\s\S]*?<\/figure>/gi, "")

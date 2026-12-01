@@ -1,3 +1,4 @@
+import { listingMetadata } from "@/lib/cms/listing-seo";
 import type { Metadata } from "next";
 import { AboutReveal } from "@/components/site/about-reveal";
 import { contentMetadata } from "@/components/site/content-view";
@@ -18,6 +19,10 @@ import { pages } from "@/db/schema";
 import { eq } from "drizzle-orm";
 
 export async function generateMetadata(): Promise<Metadata> {
+  return listingMetadata("/gallery/", await defaultMetadata());
+}
+
+async function defaultMetadata(): Promise<Metadata> {
   const content = await resolvePublishedContentByPath("gallery");
   if (content)
     return contentMetadata(content, (await getSite()).settings.companyName);

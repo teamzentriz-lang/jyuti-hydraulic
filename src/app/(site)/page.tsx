@@ -1,3 +1,4 @@
+import { listingMetadata } from "@/lib/cms/listing-seo";
 import type { Metadata } from "next";
 import { HomeView } from "@/components/site/home-view";
 import { withBrandDefaults } from "@/lib/brand";
@@ -5,6 +6,10 @@ import { getSettings } from "@/lib/cms/queries";
 import { sitePageMetadata } from "@/lib/site-metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
+  return listingMetadata("/", await defaultMetadata());
+}
+
+async function defaultMetadata(): Promise<Metadata> {
   const settings = withBrandDefaults(await getSettings());
   const companyName = settings.companyName;
   const title =

@@ -1,3 +1,4 @@
+import { listingMetadata } from "@/lib/cms/listing-seo";
 import type { Metadata } from "next";
 import { AboutReveal } from "@/components/site/about-reveal";
 import {
@@ -12,6 +13,10 @@ import { mediaDeliveryUrl } from "@/lib/media-url";
 import { siteOrigin } from "@/lib/paths";
 
 export async function generateMetadata(): Promise<Metadata> {
+  return listingMetadata("/certificates/", await defaultMetadata());
+}
+
+async function defaultMetadata(): Promise<Metadata> {
   const content = await resolvePublishedContentByPath("certificates");
   if (content)
     return contentMetadata(content, (await getSite()).settings.companyName);
