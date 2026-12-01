@@ -28,6 +28,11 @@ const groups: AdminGroup[] = [
         permission: "cms.settings.manage",
       },
       {
+        href: "/admin/page-seo",
+        label: "Page SEO",
+        permission: "cms.settings.manage",
+      },
+      {
         href: "/admin/settings",
         label: "Business profile",
         permission: "cms.settings.manage",

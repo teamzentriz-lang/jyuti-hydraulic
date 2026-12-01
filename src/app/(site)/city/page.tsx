@@ -1,3 +1,4 @@
+import { listingMetadata } from "@/lib/cms/listing-seo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { asc, eq } from "drizzle-orm";
@@ -9,6 +10,10 @@ import { publicPath } from "@/lib/paths";
 import { sitePageMetadata } from "@/lib/site-metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
+  return listingMetadata("/city/", await defaultMetadata());
+}
+
+async function defaultMetadata(): Promise<Metadata> {
   const settings = await getSettings();
   return sitePageMetadata({
     companyName: settings.companyName,

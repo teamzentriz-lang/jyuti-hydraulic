@@ -41,13 +41,13 @@ export function ContentView({
   inquiryProductId?: string;
 }) {
   if (content.kind === "product") return <ProductDetail content={content} />;
-  if (content.kind === "category") return <><CategorySocialMeta type={content.liveCategoryMeta?.["og:type"]} /><CategoryListing content={content} /></>;
+  if (content.kind === "category") return <><CategorySocialMeta type={content.liveSocialMeta?.["og:type"]} /><CategoryListing content={content} /></>;
   if (
     content.kind === "post" ||
     content.kind === "location" ||
     content.kind === "export"
   ) {
-    return <StoryView content={content} />;
+    return <>{content.kind === "export" && <CategorySocialMeta type={content.liveSocialMeta?.["og:type"]} />}<StoryView content={content} /></>;
   }
   if (
     content.kind === "page" &&
@@ -520,7 +520,8 @@ export function ContentView({
 
 function absoluteUrl(url: string) {
   if (/^https?:\/\//i.test(url)) return url;
-  return `${siteOrigin()}${url.startsWith("/") ? url : `/${url}`}`;
+  const origin = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : siteOrigin();
+  return new URL(url, origin).href;
 }
 
 export function contentMetadata(
@@ -541,7 +542,7 @@ export function contentMetadata(
     content.cover ??
     content.hero ??
     null;
-  const live = content.liveCategoryMeta;
+  const live = content.liveSocialMeta;
   const image = live && !content.ogImage ? live["og:image"] : visual ? absoluteUrl(mediaDeliveryUrl(visual)) : undefined;
   const twitterImage = content.twitterImage
     ? absoluteUrl(mediaDeliveryUrl(content.twitterImage))
@@ -561,13 +562,13 @@ export function contentMetadata(
     // Absolute titles keep live WordPress SEO strings intact (no " · Brand").
     title: { absolute: title },
     description,
-    keywords: keywords?.length ? keywords : content.liveCategoryMeta ? undefined : [companyName, content.title],
+    keywords: keywords?.length ? keywords : content.liveSocialMeta ? undefined : [companyName, content.title],
     alternates: { canonical: url },
     authors: [{ name: companyName, url: siteOrigin() }],
-    robots: content.liveCategoryMeta ? [
+    robots: content.liveSocialMeta ? [
       content.robotsIndex === false ? "noindex" : "index",
       content.robotsFollow === false ? "nofollow" : "follow",
-      content.liveCategoryMeta.robots,
+      content.liveSocialMeta.robots,
     ].filter(Boolean).join(", ") : {
       index: content.robotsIndex ?? true,
       follow: content.robotsFollow ?? true,

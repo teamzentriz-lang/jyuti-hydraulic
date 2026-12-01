@@ -1,3 +1,4 @@
+import { listingMetadata } from "@/lib/cms/listing-seo";
 import type { Metadata } from "next";
 import { AboutReveal } from "@/components/site/about-reveal";
 import { CmsImage } from "@/components/site/cms-image";
@@ -10,6 +11,10 @@ import {
 import { siteOrigin } from "@/lib/paths";
 
 export async function generateMetadata(): Promise<Metadata> {
+  return listingMetadata("/catalogue/", await defaultMetadata());
+}
+
+async function defaultMetadata(): Promise<Metadata> {
   const [settings, labels] = await Promise.all([
     getSettings(),
     getSiteLabels(),

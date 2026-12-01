@@ -747,6 +747,19 @@ export const productRelations = pgTable(
   ],
 );
 
+export const listingPageSeo = pgTable("listing_page_seo", {
+  path: text("path").primaryKey(),
+  seoTitle: text("seo_title"),
+  seoDescription: text("seo_description"),
+  focusKeyword: text("focus_keyword"),
+  canonicalUrl: text("canonical_url"),
+  robotsIndex: boolean("robots_index"),
+  robotsFollow: boolean("robots_follow"),
+  ogTitle: text("og_title"),
+  ogDescription: text("og_description"),
+  ogImageId: uuid("og_image_id").references(() => media.id),
+});
+
 export const locationPages = pgTable(
   "location_pages",
   {
@@ -754,7 +767,14 @@ export const locationPages = pgTable(
     title: text("title").notNull(),
     slug: text("slug").notNull(),
     path: text("path").notNull(),
+    focusKeyword: text("focus_keyword"),
+    canonicalUrl: text("canonical_url"),
+    robotsIndex: boolean("robots_index").notNull().default(true),
+    robotsFollow: boolean("robots_follow").notNull().default(true),
     locationName: text("location_name").notNull(),
+    ogTitle: text("og_title"),
+    ogDescription: text("og_description"),
+    ogImageId: uuid("og_image_id"),
     region: text("region").notNull().default(""),
     categoryId: uuid("category_id").references(() => productCategories.id, {
       onDelete: "set null",
@@ -781,10 +801,18 @@ export const locationPages = pgTable(
 export const exportPages = pgTable(
   "export_pages",
   {
+    sourceSocialMeta: jsonb("source_social_meta").$type<Record<string, string>>(),
     id: uuid("id").defaultRandom().primaryKey(),
     title: text("title").notNull(),
     slug: text("slug").notNull(),
     path: text("path").notNull(),
+    focusKeyword: text("focus_keyword"),
+    canonicalUrl: text("canonical_url"),
+    robotsIndex: boolean("robots_index").notNull().default(true),
+    robotsFollow: boolean("robots_follow").notNull().default(true),
+    twitterTitle: text("twitter_title"),
+    twitterDescription: text("twitter_description"),
+    twitterImageId: uuid("twitter_image_id"),
     country: text("country").notNull(),
     productLine: text("product_line").notNull().default(""),
     ogTitle: text("og_title"),

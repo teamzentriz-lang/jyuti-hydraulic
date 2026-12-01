@@ -130,11 +130,14 @@ async function loadAvailableMedia(ids: string[]) {
     } catch {
       local = false;
     }
-    if (!local && !remote) continue;
+    const servedByApp = row.url.startsWith("/brand/") ||
+      (row.storageKey.startsWith(`database/${row.id}/`) && row.url.replace(/\/$/, "") === `/api/media/${row.id}`);
+    if (!local && !remote && !servedByApp) continue;
     available.set(row.id, {
       id: row.id,
       url: row.url,
       filename: row.filename,
+      legacyUrl: row.legacyUrl,
       alt: row.alt,
       mimeType: row.mimeType,
     });

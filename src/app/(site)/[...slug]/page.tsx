@@ -9,6 +9,8 @@ import {
   resolvePublishedContent,
 } from "@/lib/cms/site";
 import { noIndexRobots } from "@/lib/seo-robots";
+import { mediaDeliveryUrl } from "@/lib/media-url";
+import { siteOrigin } from "@/lib/paths";
 
 type PageProps = { params: Promise<{ slug: string[] }> };
 
@@ -21,7 +23,17 @@ export async function generateMetadata({
     (slug.length === 1 && slug[0] === "about-us" ? fallbackAboutContent : null);
   if (!content) return { robots: noIndexRobots };
   const site = await getSite();
-  return contentMetadata(content, site.settings.companyName);
+  const metadata = contentMetadata(content, site.settings.companyName);
+  if (content.kind === "location") {
+    const image = content.ogImage ?? content.image ?? site.logo;
+    const origin = process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : siteOrigin();
+    const url = new URL(image ? mediaDeliveryUrl(image) : "/brand/logo.jpg", origin).href;
+    metadata.openGraph.images = [{ url }];
+    metadata.twitter.images = [url];
+  }
+  return metadata;
 }
 
 export default async function CmsRoutePage({

@@ -166,6 +166,10 @@ export function PageForm({
                   <span className={labelClass}>Meta description</span>
                   <textarea className={inputClass} name="seoDescription" rows={3} defaultValue={asText(values.seoDescription)} />
                 </label>
+                <label><span className={labelClass}>Focus keyword</span><input className={inputClass} name="focusKeyword" defaultValue={asText(values.focusKeyword)} /></label>
+                <label><span className={labelClass}>Canonical URL</span><input className={inputClass} name="canonicalUrl" defaultValue={asText(values.canonicalUrl)} /></label>
+                <label><input type="checkbox" name="robotsIndex" defaultChecked={values.robotsIndex !== false} /> Allow indexing</label>
+                <label><input type="checkbox" name="robotsFollow" defaultChecked={values.robotsFollow !== false} /> Allow following links</label>
                 <div className="md:col-span-2">
                   <p className="mb-2 text-sm font-semibold text-navy">
                     Open Graph (same tags as live jyotihydraulic.com)
@@ -199,6 +203,8 @@ export function PageForm({
                   />
                 </div>
                 <div className="md:col-span-2">
+                  <label><span className={labelClass}>X / Twitter title</span><input className={inputClass} name="twitterTitle" defaultValue={asText(values.twitterTitle)} /></label>
+                  <label><span className={labelClass}>X / Twitter description</span><textarea className={inputClass} name="twitterDescription" defaultValue={asText(values.twitterDescription)} /></label>
                   <span className={labelClass}>X / Twitter image</span>
                   <MediaPicker
                     name="twitterImageId"

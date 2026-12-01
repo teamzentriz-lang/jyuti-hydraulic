@@ -1,3 +1,4 @@
+import { listingMetadata } from "@/lib/cms/listing-seo";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { contentMetadata } from "@/components/site/content-view";
@@ -15,6 +16,10 @@ import { sitePageMetadata } from "@/lib/site-metadata";
 const PAGE_SIZE = 24;
 
 export async function generateMetadata(): Promise<Metadata> {
+  return listingMetadata("/blogs/", await defaultMetadata());
+}
+
+async function defaultMetadata(): Promise<Metadata> {
   const content = await resolvePublishedContentByPath("blogs");
   if (content) {
     const site = await getSite();
