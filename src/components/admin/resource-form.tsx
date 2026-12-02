@@ -144,6 +144,16 @@ export function ResourceForm({
             if (draft.title?.[0] !== undefined) setTitle(draft.title[0]);
             if (draft.slug?.[0] !== undefined) setSlug(draft.slug[0]);
             if (draft.path?.[0] !== undefined) setPath(draft.path[0]);
+            if (inheritsSocialMeta) {
+              const draftTitle = draft.seoTitle?.[0]?.trim() || asText(initial.seoTitle).trim() || draft.title?.[0] || asText(initial.title);
+              const draftDescription = normalizeSeoDescription(draft.seoDescription?.[0] || asText(initial.seoDescription));
+              for (const [name, fallback] of [["ogTitle", draftTitle], ["ogDescription", draftDescription]] as const) {
+                const control = formRef.current?.elements.namedItem(name);
+                if ((control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) && !control.value.trim()) {
+                  control.value = fallback;
+                }
+              }
+            }
           }}
         />
       ) : null}
