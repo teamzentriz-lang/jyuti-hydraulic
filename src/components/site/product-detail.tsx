@@ -284,6 +284,12 @@ export async function ProductDetail({
   const certificates = documents.filter((doc) => doc.documentType === "certificate");
   const iso = certificates.find((doc) => /\bISO[\s-]*9001\b/i.test(doc.title));
   const ce = certificates.find((doc) => /\bCE\b/i.test(doc.title));
+  const certificateHref =
+    certificates.length === 1
+      ? certificates[0].url
+      : certificates.length > 1
+        ? "#product-tab-downloads"
+        : "/certificates/";
   const youtubeHref =
     videoSections.length > 0
       ? "#product-tab-video"
@@ -611,13 +617,13 @@ export async function ProductDetail({
               </a>
             ) : null}
             {[
-              { doc: iso, image: "/brand/iso-9001-certified.png", type: "iso" },
-              { doc: ce, image: "/brand/quality-ce-certified.svg", type: "ce" },
-            ].map(({ doc, image, type }) => doc?.url && (
+              { doc: iso, image: "/brand/iso-9001-certified.png", type: "iso", label: "ISO 9001:2015 Certified Company" },
+              { doc: ce, image: "/brand/quality-ce-certified.svg", type: "ce", label: "Quality CE Certificate" },
+            ].map(({ doc, image, type, label }) => (
               <a key={type} className={`resource-icon resource-icon--badge resource-icon--${type}`}
-                href={doc.url} target="_blank" rel="noopener noreferrer" title={doc.title}>
+                href={doc?.url || "/certificates/"} title={doc?.title || label}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={image} alt={doc.title} width={48} height={48} className="resource-badge-img" />
+                <img src={image} alt={doc?.title || label} width={48} height={48} className="resource-badge-img" />
               </a>
             ))}
             <span className="resource-strip__divider" aria-hidden="true" />
@@ -643,11 +649,9 @@ export async function ProductDetail({
             ) : null}
           </nav>
           <div className="product-summary__actions product-summary__actions--detailed">
-            {certificates.length > 0 && (
-              <a href={certificates.length === 1 ? certificates[0].url : "#product-tab-downloads"} className="site-btn-outline">
-                <Award className="h-4 w-4" aria-hidden="true" /> View Certificates
-              </a>
-            )}
+            <a href={certificateHref} className="site-btn-outline">
+              <Award className="h-4 w-4" aria-hidden="true" /> View Certificates
+            </a>
             {content.brochureUrl ? (
               <a
                 href={content.brochureUrl}

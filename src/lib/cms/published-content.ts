@@ -652,7 +652,7 @@ export async function buildPublishedContent(
       kind,
       path: row.path,
       title: row.title,
-      subtitle: row.subtitle || "ISO-9001:2015 Certified Company",
+      subtitle: row.subtitle,
       seoTitle: row.seoTitle,
       seoDescription: row.seoDescription,
       focusKeyword: row.focusKeyword,

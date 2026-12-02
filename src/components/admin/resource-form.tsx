@@ -88,7 +88,7 @@ export function ResourceForm({
   const [path, setPath] = useState(asText(initial.path));
   const [seoTitle, setSeoTitle] = useState(asText(initial.seoTitle));
   const [seoDescription, setSeoDescription] = useState(asText(initial.seoDescription));
-  const inheritsSocialMeta = resource === "exports" || resource === "locations";
+  const inheritsSocialMeta = ["exports", "locations", "posts", "product-categories"].includes(resource);
   const protectDraft = new Set<ResourceKey>([
     "posts",
     "product-categories",
@@ -176,12 +176,12 @@ export function ResourceForm({
                   {field.required ? <span className="text-signal"> *</span> : null}
                 </span>
                 {inheritsSocialMeta && field.name === "ogTitle" ? (
-                  <input className={inputClass} name={field.name} defaultValue={asText(initial.ogTitle)} placeholder={seoTitle.trim() || title} />
+                  <input className={inputClass} name={field.name} defaultValue={asText(initial.ogTitle) || seoTitle.trim() || title} />
                 ) : inheritsSocialMeta && field.name === "ogDescription" ? (
-                  <textarea className={inputClass} name={field.name} rows={4} defaultValue={asText(initial.ogDescription)} placeholder={normalizeSeoDescription(seoDescription)} />
+                  <textarea className={inputClass} name={field.name} rows={4} defaultValue={asText(initial.ogDescription) || normalizeSeoDescription(seoDescription)} />
                 ) : renderField(field, { resource, title, slug, path, initial, media, onTitle, setSlug, setPath, slugEdited, pathEdited })}
                 {inheritsSocialMeta && (field.name === "ogTitle" || field.name === "ogDescription") ? (
-                  <span className={helpClass}>Leave blank to follow the meta {field.name === "ogTitle" ? "title" : "description"} automatically.</span>
+                  <span className={helpClass}>Defaults to the meta {field.name === "ogTitle" ? "title" : "description"}. You can edit this value.</span>
                 ) : null}
                 {field.help ? <span className={helpClass}>{field.help}</span> : null}
               </FieldWrapper>

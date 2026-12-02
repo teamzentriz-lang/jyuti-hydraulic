@@ -57,7 +57,7 @@ export async function CategoryListing({ content }: { content: PublishedContent }
         { label: content.title, preserveLabel: true },
       ]}
       title={content.title}
-      subtitle={content.subtitle || "ISO-9001:2015 Certified Company"}
+      subtitle={content.subtitle ?? ""}
       summary={content.summary ?? ""}
       body={content.body ?? ""}
       bannerImageUrl={content.image ? mediaDeliveryUrl(content.image) : undefined}
