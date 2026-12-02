@@ -118,9 +118,7 @@ export function CatalogueBrowser({
             </div>
           ) : null}
           <h1 className="catalogue-banner-title">{title}</h1>
-          <p className="catalogue-banner-subtitle">
-            {subtitle || "ISO-9001:2015 Certified Company"}
-          </p>
+          {subtitle ? <p className="catalogue-banner-subtitle">{subtitle}</p> : null}
         </div>
       </section>
 

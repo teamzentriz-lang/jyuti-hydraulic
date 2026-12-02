@@ -490,6 +490,7 @@ export const resources: Record<ResourceKey, ResourceConfig> = {
       slug,
       path: pathValue,
       parentId: optionalUuid,
+      subtitle: z.string().trim().max(300),
       summary: z.string().trim().max(100_000),
       body: richText,
       imageId: optionalUuid,

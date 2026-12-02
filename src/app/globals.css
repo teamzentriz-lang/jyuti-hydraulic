@@ -378,6 +378,12 @@ html.is-navigating a[href] {
 .rich-text ol {
   margin: 0.4rem 0 0.4rem 1.25rem;
 }
+.rich-text ul {
+  list-style-type: disc;
+}
+.rich-text ol {
+  list-style-type: decimal;
+}
 
 .rich-text table {
   width: 100%;

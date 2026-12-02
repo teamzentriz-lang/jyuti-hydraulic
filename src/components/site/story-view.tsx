@@ -93,12 +93,6 @@ export function StoryView({ content }: { content: PublishedContent }) {
         </section>
         <div className="site-container product-content-grid location-page__content">
           <article className="product-page__detail location-page__article catalogue-bottom-content__card">
-            <div className="catalogue-bottom-content__header">
-              <p className="eyebrow dark">
-                {content.kind === "location" ? "Location overview" : "Export overview"}
-              </p>
-              <h2>About {title}</h2>
-            </div>
             {content.image ? (
               <figure className="location-page__product-figure">
                 <CmsImage

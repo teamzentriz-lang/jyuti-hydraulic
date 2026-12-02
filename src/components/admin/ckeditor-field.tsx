@@ -129,6 +129,16 @@ export function CKEditorField({
   }, [name, setValue]);
 
   useEffect(() => {
+    const form = shellRef.current?.closest("form");
+    if (!form) return;
+    const syncBeforeSubmit = () => {
+      sync(mode === "html" ? sourceRef.current?.value ?? "" : undefined);
+    };
+    form.addEventListener("submit", syncBeforeSubmit, true);
+    return () => form.removeEventListener("submit", syncBeforeSubmit, true);
+  }, [mode, sync]);
+
+  useEffect(() => {
     const updateBlockStyle = () => {
       const root = visualRef.current;
       const selection = window.getSelection();

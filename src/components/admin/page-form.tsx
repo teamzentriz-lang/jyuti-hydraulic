@@ -180,7 +180,7 @@ export function PageForm({
                   <input
                     className={inputClass}
                     name="ogTitle"
-                    defaultValue={asText(values.ogTitle)}
+                    defaultValue={asText(values.ogTitle) || asText(values.seoTitle) || asText(values.title)}
                   />
                 </label>
                 <label className="md:col-span-2">
@@ -189,7 +189,7 @@ export function PageForm({
                     className={inputClass}
                     name="ogDescription"
                     rows={3}
-                    defaultValue={asText(values.ogDescription)}
+                    defaultValue={asText(values.ogDescription) || asText(values.seoDescription)}
                   />
                 </label>
                 <div className="md:col-span-2">
