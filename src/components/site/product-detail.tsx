@@ -18,6 +18,7 @@ import { mediaDeliveryUrl } from "@/lib/media-url";
 import { publicPath, siteOrigin } from "@/lib/paths";
 import { normalizeProductEditorHtml, removeLeadingSummaryHtml, readableProductArticle } from "@/lib/cms/product-article";
 import { sanitizeRichText } from "@/lib/sanitize";
+import { withBrandDefaults } from "@/lib/brand";
 
 function withoutTables(html: string) {
   return html.replace(/<table\b[^>]*>[\s\S]*?<\/table>/gi, "");
@@ -212,12 +213,13 @@ export async function ProductDetail({
     (block) => block.heading === "Overview",
   )?.html;
   const detailsHtml = content.detailBlocks?.find((block) => block.heading === "Details")?.html;
-  const [settings, home, labels, posts] = await Promise.all([
+  const [rawSettings, home, labels, posts] = await Promise.all([
     getSettings(),
     getHome(),
     getSiteLabels(),
     productInsightPosts(content.relatedPostIds ?? [], sourceOverviewHtml, content.body, detailsHtml),
   ]);
+  const settings = withBrandDefaults(rawSettings);
   const image = content.gallery?.[0];
   const pills = (content.features ?? [])
     .map((item) => item.title.trim())
