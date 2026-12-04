@@ -1253,10 +1253,10 @@ export async function saveSiteLabelsAction(
       entityId: "default",
     });
     revalidatePublicSite();
-    redirect("/admin/site-labels/?saved=1");
   } catch (error) {
     return { error: toCmsMessage(error) };
   }
+  redirect("/admin/site-labels/?saved=1");
 }
 
 export async function saveHomeAction(

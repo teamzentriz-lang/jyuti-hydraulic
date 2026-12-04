@@ -545,11 +545,7 @@ export async function ProductDetail({
             ]}
           />
           <h1>{title}</h1>
-          <p>
-            {content.subtitle ||
-              settings.tagline ||
-              "ISO-9001:2015 Certified Company"}
-          </p>
+          {labels.productCertificationText && <p>{labels.productCertificationText}</p>}
         </div>
       </section>
 
