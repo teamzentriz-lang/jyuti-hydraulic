@@ -1,5 +1,6 @@
 "use client";
 
+import { PhoneLinks } from "./phone-links";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -110,56 +111,23 @@ function flattenProductsMenu(items: NavItem[]) {
 
 function ProductsPrimaryMenu({ items }: { items: NavItem[] }) {
   const menuItems = flattenProductsMenu(items);
-  const defaultSelectedId = menuItems.find((item) => item.children.length)?.id;
-  const [selectedId, setSelectedId] = useState<string | undefined>(
-    defaultSelectedId,
-  );
-  const activeId = menuItems.some((item) => item.id === selectedId)
-    ? selectedId
-    : defaultSelectedId;
-  const selectedItem = menuItems.find((item) => item.id === activeId);
-
   return (
-    <div
-      className="products-flyout"
-      onMouseLeave={() => setSelectedId(defaultSelectedId)}
-    >
+    <div className="products-flyout">
       <ul className="products-flyout__list">
-        {menuItems.map((item) => {
-          const open = activeId === item.id;
-          const selectItem = () => {
-            if (item.children.length) setSelectedId(item.id);
-          };
-          return (
-            <li
-              key={item.id}
-              className={
-                open
-                  ? "products-flyout__item is-active"
-                  : "products-flyout__item"
-              }
-              onMouseEnter={selectItem}
-              onFocus={selectItem}
-            >
-              <NavAnchor item={item} className="products-flyout__anchor" />
-              {item.children.length ? <MenuChevron /> : null}
-            </li>
-          );
-        })}
+        {menuItems.map(item => (
+          <li key={item.id}>
+            {item.children.length ? (
+              <details>
+                <summary className="products-flyout__anchor">{item.label}</summary>
+                <ul aria-label={item.label}>
+                  <li><NavAnchor item={{ ...item, label: `Explore ${item.label}` }} className="products-flyout__anchor" /></li>
+                  {item.children.map(child => <li key={child.id}><NavAnchor item={child} className="products-flyout__anchor" /></li>)}
+                </ul>
+              </details>
+            ) : <NavAnchor item={item} className="products-flyout__anchor" />}
+          </li>
+        ))}
       </ul>
-      {selectedItem?.children.length ? (
-        <ul
-          key={selectedItem.id}
-          className="products-flyout__list"
-          aria-label={`${selectedItem.label} products`}
-        >
-          {selectedItem.children.map((item) => (
-            <li key={item.id} className="products-flyout__item">
-              <NavAnchor item={item} className="products-flyout__anchor" />
-            </li>
-          ))}
-        </ul>
-      ) : null}
     </div>
   );
 }
@@ -472,7 +440,7 @@ export function SiteHeader({
 
         <div className="hidden shrink-0 items-center gap-4 lg:flex">
           {phone ? (
-            <a href={`tel:${phone.replace(/\s/g, "")}`} className="header-call">
+            <div className="header-call">
               <span className="header-call__icon" aria-hidden>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
                   <path
@@ -482,10 +450,10 @@ export function SiteHeader({
                 </svg>
               </span>
               <span>
-                <span className="header-call__label">Call Anytime</span>
-                <strong>{phone}</strong>
+                <span className="header-call__label">Sales enquiries</span>
+                <strong><PhoneLinks value={phone} /></strong>
               </span>
-            </a>
+            </div>
           ) : null}
           <Link href={publicPath(quoteHref)} className="header-quote">
             {quoteLabel}
@@ -578,12 +546,7 @@ export function SiteHeader({
           <MobileNavBranch items={nav} onNavigate={closeMenu} />
           <div className="mobile-drawer__foot">
             {phone ? (
-              <a
-                href={`tel:${phone.replace(/\s/g, "")}`}
-                className="mobile-drawer__phone"
-              >
-                {phone}
-              </a>
+              <span className="mobile-drawer__phone"><PhoneLinks value={phone} /></span>
             ) : null}
             <Link
               href={publicPath(quoteHref)}

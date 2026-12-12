@@ -148,6 +148,10 @@ export type PublishedContent = {
   robotsFollow?: boolean;
 };
 
+function serviceAreaTitle(title: string) {
+  return title.replace(/manufacturers?(?: (?:and|&) suppliers?)? in /gi, "for ");
+}
+
 type PublishedTarget = { kind: RouteKind; entityId: string };
 
 async function optionalMedia(id: string | null) {
@@ -838,16 +842,16 @@ export async function buildPublishedContent(
     return {
       kind,
       path: row.path,
-      title: row.title,
-      seoTitle: row.seoTitle,
-      seoDescription: normalizeSeoDescription(row.seoDescription),
+      title: serviceAreaTitle(row.title),
+      seoTitle: row.seoTitle && serviceAreaTitle(row.seoTitle),
+      seoDescription: serviceAreaTitle(normalizeSeoDescription(row.seoDescription)),
       focusKeyword: row.focusKeyword,
       canonicalUrl: row.canonicalUrl,
       robotsIndex: row.robotsIndex,
       robotsFollow: row.robotsFollow,
       body: normalizeLocationBody(row.body, row.locationName),
-      ogTitle: row.ogTitle,
-      ogDescription: row.ogDescription,
+      ogTitle: row.ogTitle && serviceAreaTitle(row.ogTitle),
+      ogDescription: row.ogDescription && serviceAreaTitle(row.ogDescription),
       ogImage: await optionalMedia(row.ogImageId),
       image: productImage,
       meta: {
@@ -868,18 +872,18 @@ export async function buildPublishedContent(
     return {
       kind,
       path: row.path,
-      title: row.title,
-      seoTitle: row.seoTitle,
-      seoDescription: normalizeSeoDescription(row.seoDescription),
+      title: serviceAreaTitle(row.title),
+      seoTitle: row.seoTitle && serviceAreaTitle(row.seoTitle),
+      seoDescription: serviceAreaTitle(normalizeSeoDescription(row.seoDescription)),
       focusKeyword: row.focusKeyword,
       canonicalUrl: row.canonicalUrl,
       robotsIndex: row.robotsIndex,
       robotsFollow: row.robotsFollow,
-      ogTitle: row.ogTitle,
-      ogDescription: row.ogDescription,
+      ogTitle: row.ogTitle && serviceAreaTitle(row.ogTitle),
+      ogDescription: row.ogDescription && serviceAreaTitle(row.ogDescription),
       ogImage: await optionalMedia(row.ogImageId),
-      twitterTitle: row.twitterTitle,
-      twitterDescription: row.twitterDescription,
+      twitterTitle: row.twitterTitle && serviceAreaTitle(row.twitterTitle),
+      twitterDescription: row.twitterDescription && serviceAreaTitle(row.twitterDescription),
       twitterImage: await optionalMedia(row.twitterImageId),
       liveSocialMeta: row.sourceSocialMeta ?? undefined,
       body: normalizeLocationBody(row.body, row.country),

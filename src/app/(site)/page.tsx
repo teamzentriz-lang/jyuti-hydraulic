@@ -6,14 +6,18 @@ import { getSettings } from "@/lib/cms/queries";
 import { sitePageMetadata } from "@/lib/site-metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return listingMetadata("/", await defaultMetadata());
+  const defaults = await defaultMetadata();
+  const metadata = await listingMetadata("/", defaults);
+  const title = typeof metadata.title === "string" ? metadata.title : metadata.title && "absolute" in metadata.title ? metadata.title.absolute : "";
+  if (!title || /^jyoti\s*hydraulics?$/i.test(title.trim())) metadata.title = defaults.title;
+  return metadata;
 }
 
 async function defaultMetadata(): Promise<Metadata> {
   const settings = withBrandDefaults(await getSettings());
   const companyName = settings.companyName;
   const title =
-    settings.siteName?.trim() ||
+    (settings.siteName && settings.siteName.trim().toLowerCase() !== companyName.trim().toLowerCase() && settings.siteName.trim()) ||
     "Jyoti Hydraulic | Hydraulic Machines & Power Pack Manufacturer in India";
   const description =
     settings.shortDescription?.trim() ||
@@ -33,6 +37,13 @@ async function defaultMetadata(): Promise<Metadata> {
   });
 }
 
-export default function HomePage() {
-  return <HomeView />;
+export default async function HomePage() {
+  const settings = withBrandDefaults(await getSettings());
+  const telephone = settings.phonePrimary.split(/[,;/|]/)[0].replace(/[^+0-9]/g, "");
+  const organization = {
+    "@context": "https://schema.org", "@type": "Organization",
+    name: settings.companyName, address: settings.address,
+    telephone, email: settings.emailPrimary,
+  };
+  return <><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organization).replace(/</g, "\\u003c") }} /><HomeView /></>;
 }

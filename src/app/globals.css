@@ -6272,7 +6272,7 @@ html.is-navigating a[href] {
   gap: 0.15rem;
   padding: clamp(1.35rem, 3vw, 2.5rem) clamp(1.2rem, 3vw, 2.4rem);
 }
-.home-about__copy h1 {
+.home-about__copy h2 {
   margin: 0 0 0.85rem;
   padding-left: 0.85rem;
   border-left: 4px solid white;
@@ -6360,3 +6360,18 @@ html.is-navigating a[href] {
     padding: 2.3rem 0;
   }
 }
+
+.banner-caption { display:flex; align-items:center; flex-wrap:wrap; gap:1rem; padding-block:1rem; color:white; }
+.banner-caption h1 { flex:1 1 18rem; font-size:clamp(1.25rem, 2.3vw, 2rem); line-height:1.2; }
+.banner-controls { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; }
+.banner-controls .home-banner__nav, .banner-controls .home-banner__dots { position:static; transform:none; }
+.banner-controls .home-banner__dots button { background:#b8cad6; }
+.banner-controls .home-banner__dots button.is-active { background:#ff6a0a; }
+@media (prefers-reduced-motion: reduce) {
+  .home-banner__viewport img { transition:none; }
+  .clients-rail__track { animation:none; }
+}
+
+.banner-controls .home-banner__nav { display:grid; }
+.products-flyout details summary { cursor:pointer; }
+.products-flyout details ul { padding-inline-start:1rem; }

@@ -21,7 +21,6 @@ import {
   defaultClients,
   defaultStats,
   defaultStrengths,
-  defaultTestimonials,
   defaultUsps,
 } from "@/lib/brand";
 import { publicPath } from "@/lib/paths";
@@ -112,10 +111,15 @@ export async function HomeView() {
   const heroImages = home.heroMediaIds.flatMap((id) =>
     mediaById.get(id) ? [mediaById.get(id)!] : [],
   );
-  const banners: HomeBannerSlide[] = heroImages.map((item) => ({
-    src: mediaDeliveryUrl(item),
-    alt: item.alt || item.filename || "Jyoti Hydraulic",
-  }));
+  const banners: HomeBannerSlide[] = heroImages.map(item => {
+    const suppliedAlt = item.alt?.trim();
+    const product = item.filename.match(/power.pack|worm.gear.screw.jack|baling.press|hydraulic.jacks/i)?.[0];
+    const fallback = product?.replace(/[_-]/g, " ") || "Hydraulic equipment manufactured by Jyoti Hydraulic";
+    return {
+      src: mediaDeliveryUrl(item),
+      alt: suppliedAlt && suppliedAlt !== item.filename && !/\.(jpe?g|png|webp)$/i.test(suppliedAlt) ? suppliedAlt : fallback,
+    };
+  });
   const products = showcases
     .flatMap((section) => section.products)
     .filter((p, i, all) => all.findIndex((x) => x.id === p.id) === i)
@@ -139,10 +143,7 @@ export async function HomeView() {
       ? home.clientLogos
       : defaultClients;
   const usps = home.usps && home.usps.length > 0 ? home.usps : defaultUsps;
-  const testimonials =
-    home.testimonials && home.testimonials.length > 0
-      ? home.testimonials
-      : defaultTestimonials;
+  const testimonials = home.testimonials;
 
   return (
     <main className="home-page motion-page">
@@ -183,7 +184,7 @@ export async function HomeView() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={client.logo}
-                  alt={index < clientLogos.length ? `${client.name} logo` : ""}
+                  alt={index < clientLogos.length && !/^(?:logo|client|image)?$/i.test(client.name.trim()) ? client.name : ""}
                 />
               </div>
             ))}
@@ -196,7 +197,7 @@ export async function HomeView() {
           <img src={aboutImageUrl} alt={aboutImageAlt} />
         </div>
         <div className="home-about__copy">
-          <h1 id="home-about-title">{home.aboutTitle || "About Us"}</h1>
+          <h2 id="home-about-title">{home.aboutTitle || "About Us"}</h2>
           <p>{aboutCopy(home.aboutBody)}</p>
           <Link href="/about-us/" className="site-btn-primary">
             Read more <Arrow />
@@ -344,7 +345,7 @@ export async function HomeView() {
           </ul>
         </div>
       </section>
-      <section
+      {testimonials.length > 0 && <section
         className="testimonials-section"
         aria-labelledby="testimonials-title"
       >
@@ -371,7 +372,7 @@ export async function HomeView() {
             ))}
           </ul>
         </div>
-      </section>
+      </section>}
       {posts.length ? (
         <section className="section-shell insights-section">
           <div className="site-container">
@@ -400,6 +401,7 @@ export async function HomeView() {
                   <article>
                     <Link
                       href={publicPath(post.path)}
+                      aria-label={cleanPublicTitle(post.title)}
                       className={`article-visual article-visual--${index + 1}`}
                     >
                       {post.coverUrl ? (

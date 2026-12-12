@@ -1,3 +1,4 @@
+import { PhoneLinks, salesPhones } from "./phone-links";
 import Link from "next/link";
 
 import { NavList } from "@/components/site/nav-list";
@@ -125,13 +126,7 @@ export async function SiteShell({
   const topEmail = header.email?.trim() || settings.emailPrimary;
 
   const configuredPhone = header.phone?.trim() || settings.phonePrimary;
-  const secondaryPhone = "8813881451";
-  const topPhone = configuredPhone
-    .split(",")
-    .map((phone) => phone.trim())
-    .some((phone) => phone.replace(/\D/g, "").endsWith(secondaryPhone))
-    ? configuredPhone
-    : `${configuredPhone}, ${secondaryPhone}`;
+  const topPhone = salesPhones(settings.phonePrimary, configuredPhone, settings.phoneSecondary);
 
   const quoteLabel = header.ctaText?.trim() || settings.quoteCtaLabel;
 
@@ -143,7 +138,7 @@ export async function SiteShell({
   const footerEmail = footerContact.email?.trim() || settings.emailPrimary;
   const footerEmailSecondary =
     footerContact.emailSecondary?.trim() || settings.emailSecondary;
-  const footerPhone = footerContact.phone?.trim() || settings.phonePrimary;
+  const footerPhone = salesPhones(footerContact.phone, settings.phonePrimary, settings.phoneSecondary);
   const footerLogo = site.footerLogo ?? site.logo;
   const footerLogoUrl = footerLogo
     ? mediaDeliveryUrl(footerLogo)
@@ -154,15 +149,24 @@ export async function SiteShell({
     footer.copyrightText?.trim() || settings.copyrightText?.trim() || "";
   const copyright =
     storedCopyright && !/by\s*$/i.test(storedCopyright)
-      ? storedCopyright
+      ? storedCopyright.replace(/\b(?:19|20)\d{2}\b(?=[^0-9]*$)/, String(new Date().getFullYear()))
       : `© Copyright ${new Date().getFullYear()} by ${settings.companyName.toLowerCase()}`;
 
-  const social = socialLinks(site);
+  const social = socialLinks(site).flatMap(item => {
+    try {
+      const url = new URL(item.url);
+      if (url.protocol !== "https:" && url.protocol !== "http:") return [];
+      if (url.pathname === "/") {
+        return /^(www\.)?youtube\.com$/i.test(url.hostname)
+          ? [{ ...item, url: "https://www.youtube.com/@JyotiHydraulic" }] : [];
+      }
+      return [item];
+    } catch { return []; }
+  });
   const announcement = header.topBarText?.trim() ?? "";
   const repeatsContact =
     (topEmail && announcement.includes(topEmail)) ||
-    (topPhone &&
-      announcement.replace(/\s/g, "").includes(topPhone.replace(/\s/g, "")));
+    topPhone.split(",").some(number => number.trim() && announcement.replace(/\s/g, "").includes(number.replace(/\s/g, "")));
 
   return (
     <div className="public-site min-h-screen bg-white text-ink">
@@ -191,12 +195,7 @@ export async function SiteShell({
                 ) : null}
 
                 {topPhone ? (
-                  <a
-                    href={`tel:${topPhone.replace(/\s/g, "")}`}
-                    className="transition hover:text-signal"
-                  >
-                    {topPhone}
-                  </a>
+                  <span><PhoneLinks value={topPhone} /></span>
                 ) : null}
               </p>
 
@@ -301,7 +300,8 @@ export async function SiteShell({
                         {footerEmailSecondary}
                       </a>
                     ) : null}
-                    {footerEmail ? (
+                    {footerEmailSecondary && footerEmail && <br />}
+                    {footerEmail && footerEmail !== footerEmailSecondary ? (
                       <a href={`mailto:${footerEmail}`}>{footerEmail}</a>
                     ) : null}
                   </p>
@@ -311,9 +311,7 @@ export async function SiteShell({
                 <li>
                   <span aria-hidden>☎</span>
                   <p>
-                    <a href={`tel:${footerPhone.replace(/\s/g, "")}`}>
-                      {footerPhone}
-                    </a>
+                    <PhoneLinks value={footerPhone} />
                   </p>
                 </li>
               ) : null}
@@ -337,7 +335,7 @@ export async function SiteShell({
           ) : null}
         </div>
         <div className="site-container site-footer__bar">
-          <p>{copyright}</p>
+          <p>{copyright} · <Link href="/privacy/">Privacy</Link></p>
           {social.length ? (
             <div className="site-footer__social">
               {social.map((item) => (

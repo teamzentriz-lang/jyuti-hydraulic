@@ -71,23 +71,7 @@ export const defaultClients: ClientItem[] = [
   { name: "Campus", logo: "/clients/campus.jpg" },
 ];
 
-export const defaultTestimonials: TestimonialItem[] = [
-  {
-    quote:
-      "The team understood our application quickly and recommended a practical hydraulic solution that integrated smoothly with our equipment.",
-    author: "Industrial equipment customer",
-  },
-  {
-    quote:
-      "Clear technical communication, dependable product quality and responsive support made the entire procurement process straightforward.",
-    author: "Manufacturing customer",
-  },
-  {
-    quote:
-      "Jyoti Hydraulic has been a reliable partner for custom requirements, delivery coordination and after-sales assistance.",
-    author: "OEM customer",
-  },
-];
+export const defaultTestimonials: TestimonialItem[] = [];
 
 export const defaultStrengths: StrengthItem[] = [
   { icon: "quality", title: "High Quality", subtitle: "Manufacturing" },

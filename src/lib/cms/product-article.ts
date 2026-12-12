@@ -123,7 +123,13 @@ export function normalizeLocationBody(html: string, locationName: string) {
   const cleaned = stripLocationBodyChrome(html);
   const location = locationName.trim();
   if (!location) return cleaned;
-  return cleaned.replace(/\bBihar(?:\s+Sharif)?\b/gi, location);
+  const area = location.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const localFactory = new RegExp(`manufacturers?(?: (?:and|&(?:amp;)?) suppliers?)? in ${area}\\b`, "gi");
+  return cleaned
+    .replace(/\bBihar(?:\s+Sharif)?\b/gi, location)
+    .replace(localFactory, `suppliers for ${location}`)
+    .replace(/<li\b[^>]*>(?:(?!<\/li>)[\s\S])*?(?:wide delivery:|strong logistics network)(?:(?!<\/li>)[\s\S])*?<\/li>/gi, "")
+    .replace(/we guarantee quality, fast delivery, and complete support/gi, "contact our Faridabad team to confirm specifications, delivery and support");
 }
 
 export function normalizeSeoDescription(value: string | null | undefined) {

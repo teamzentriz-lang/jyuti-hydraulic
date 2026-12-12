@@ -528,11 +528,12 @@ export function contentMetadata(
   content: PublishedContent,
   companyName: string,
 ) {
-  const title = decodeHtmlEntities(content.seoTitle || content.title);
-  const description =
+  const quoteOnly = content.path === "products/3-hp-hydraulic-power-pack-price";
+  const title = quoteOnly ? "3 HP Hydraulic Power Pack | Specifications and Quote" : decodeHtmlEntities(content.seoTitle || content.title);
+  const description = quoteOnly ? "Request a quote for a 3 HP hydraulic power pack. Share your required pressure, flow and duty cycle for model selection." :
     decodeOptionalHtml(content.seoDescription) ||
     decodeOptionalHtml(content.summary) ||
-    undefined;
+    (content.kind === "product" ? `Explore ${content.title} from ${companyName} and request a quotation for your application.` : undefined);
   const defaultUrl = `${siteOrigin()}${publicPath(content.path)}`;
   const url = content.canonicalUrl?.trim() || defaultUrl;
   const visual =
@@ -551,12 +552,12 @@ export function contentMetadata(
     ?.split(",")
     .map((keyword) => keyword.trim())
     .filter(Boolean);
-  const ogTitle = decodeOptionalHtml(content.ogTitle) || title;
-  const ogDescription =
+  const ogTitle = quoteOnly ? title : decodeOptionalHtml(content.ogTitle) || title;
+  const ogDescription = quoteOnly ? description :
     decodeOptionalHtml(content.ogDescription) || description;
-  const twitterTitle =
+  const twitterTitle = quoteOnly ? title :
     decodeOptionalHtml(content.twitterTitle) || ogTitle;
-  const twitterDescription =
+  const twitterDescription = quoteOnly ? description :
     decodeOptionalHtml(content.twitterDescription) || ogDescription;
   return {
     // Absolute titles keep live WordPress SEO strings intact (no " · Brand").

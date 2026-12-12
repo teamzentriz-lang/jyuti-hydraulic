@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { subscribeNewsletterAction, type InquiryState } from "@/lib/cms/inquiry-action";
 
@@ -29,6 +30,7 @@ export function NewsletterForm() {
       <button type="submit" disabled={pending}>
         {pending ? "Sending..." : "Subscribe"}
       </button>
+      <small>Subscribe for email updates from Jyoti Hydraulic. <Link href="/privacy/">Privacy</Link></small>
       {state && "error" in state ? <p className="site-footer__news-error">{state.error}</p> : null}
     </form>
   );

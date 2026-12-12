@@ -66,6 +66,11 @@ export function QuoteForm({
         <span className="sr-only">Message</span>
         <textarea name="message" required rows={4} placeholder="Message *" />
       </label>
+      <label>
+        <span>Application, configuration or quantity (optional)</span>
+        <input name="requirements" maxLength={400} placeholder="For example, two units for a lifting table" />
+      </label>
+      <small>We use your details to respond to this enquiry. <Link href="/privacy/">Privacy</Link></small>
       {state && "error" in state ? <p className="quote-error">{state.error}</p> : null}
       <button className="site-btn-primary" type="submit" disabled={pending}>
         {pending ? "Sending..." : "Submit"}

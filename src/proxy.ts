@@ -1,7 +1,17 @@
+import { and, eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import { locationPages } from "@/db/schema";
 import { NextResponse, type NextRequest } from "next/server";
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (/^\/city\/[a-z0-9%-]+\/?$/i.test(pathname) && /%20/i.test(pathname)) {
+    const url = request.nextUrl.clone();
+    url.pathname = pathname.replace(/(?:%20|-)+/gi, "-").replace(/\/?$/, "/");
+    const [published] = await getDb().select({ id: locationPages.id }).from(locationPages)
+      .where(and(eq(locationPages.path, url.pathname.slice(1, -1)), eq(locationPages.status, "published"))).limit(1);
+    if (published) return NextResponse.redirect(url, 301);
+  }
   if (!pathname.startsWith("/admin")) {
     const headers = new Headers(request.headers);
     headers.set("x-site-pathname", pathname);

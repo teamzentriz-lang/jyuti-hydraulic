@@ -87,7 +87,7 @@ export function StoryView({ content }: { content: PublishedContent }) {
             </div>
             <h1 className="catalogue-banner-title">{title}</h1>
             <p className="catalogue-banner-subtitle">
-              {place || "ISO-9001:2015 Certified Company"}
+              {place || "Jyoti Hydraulic, Faridabad"}
             </p>
           </div>
         </section>
@@ -102,6 +102,9 @@ export function StoryView({ content }: { content: PublishedContent }) {
                 />
               </figure>
             ) : null}
+            <p>Jyoti Hydraulic manufactures in Faridabad, Haryana. {content.kind === "export"
+              ? "For an export quotation, share the delivery destination, required documentation and equipment specifications."
+              : "For a delivery estimate, share your site postcode, application and equipment specifications."}</p>
             <RichTextHtml html={content.body} className="product-prose rich-text" />
           </article>
           <aside className="product-quote-card" aria-labelledby="location-quote-title">
