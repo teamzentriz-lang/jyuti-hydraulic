@@ -14,6 +14,7 @@ import {
 } from "@/db/schema";
 import { loadPageSections, loadProductPayload, type PageSectionPayload } from "@/lib/cms/entity-data";
 import { mediaItems, type MediaItem } from "@/lib/cms/queries";
+import { mediaDeliveryUrl } from "@/lib/media-url";
 import type { RouteKind } from "@/lib/paths";
 
 type Db = ReturnType<typeof getDb>;
@@ -191,6 +192,7 @@ async function categoryProductCards(db: Db, categoryId: string) {
   const images = await db
     .select({
       productId: productImages.productId,
+      mediaId: media.id,
       url: media.url,
       alt: media.alt,
     })
@@ -202,7 +204,10 @@ async function categoryProductCards(db: Db, categoryId: string) {
   const imageByProduct = new Map<string, { url: string; alt: string }>();
   for (const row of images) {
     if (!imageByProduct.has(row.productId)) {
-      imageByProduct.set(row.productId, { url: row.url, alt: row.alt ?? "" });
+      imageByProduct.set(row.productId, {
+        url: mediaDeliveryUrl({ id: row.mediaId, url: row.url }),
+        alt: row.alt ?? "",
+      });
     }
   }
 

@@ -30,9 +30,10 @@ import {
   siteSettings,
   users,
 } from "@/db/schema";
-import { brand, homeDefaults } from "@/lib/brand";
+import { homeDefaults } from "@/lib/brand";
 import { loadProductPayload, loadPageSections } from "@/lib/cms/entity-data";
 import { type RelationName, type ResourceKey, resources } from "@/lib/cms/resources";
+import { mediaDeliveryUrl } from "@/lib/media-url";
 
 export const tables = {
   pages,
@@ -314,14 +315,14 @@ export async function getCataloguePdfUrl(): Promise<string | null> {
   if (row?.documentId) {
     const items = await mediaItems([row.documentId]);
     const file = items[0];
-    if (file?.url && file.mimeType === "application/pdf") return file.url;
+    if (file?.url && file.mimeType === "application/pdf") return mediaDeliveryUrl(file);
   }
 
   const settings = await getSettings();
   if (settings.catalogueId) {
     const items = await mediaItems([settings.catalogueId]);
     const file = items[0];
-    if (file?.url && file.mimeType === "application/pdf") return file.url;
+    if (file?.url && file.mimeType === "application/pdf") return mediaDeliveryUrl(file);
   }
   return null;
 }
@@ -407,6 +408,7 @@ export async function homeCategoryShowcases(categoryPaths: readonly string[], pr
     const images = await db
       .select({
         productId: productImages.productId,
+        mediaId: media.id,
         url: media.url,
         alt: media.alt,
       })
@@ -418,7 +420,10 @@ export async function homeCategoryShowcases(categoryPaths: readonly string[], pr
     const imageByProduct = new Map<string, { url: string; alt: string }>();
     for (const row of images) {
       if (!imageByProduct.has(row.productId)) {
-        imageByProduct.set(row.productId, { url: row.url, alt: row.alt ?? "" });
+        imageByProduct.set(row.productId, {
+          url: mediaDeliveryUrl({ id: row.mediaId, url: row.url }),
+          alt: row.alt ?? "",
+        });
       }
     }
 
@@ -506,7 +511,7 @@ export async function migratedCategoryShowcases(productsPerCategory = 5, categor
     for (const row of images) {
       if (!imageByProduct.has(row.productId)) {
         imageByProduct.set(row.productId, {
-          url: `/api/media/${row.mediaId}`,
+          url: mediaDeliveryUrl({ id: row.mediaId, url: row.url }),
           alt: row.alt ?? "",
         });
       }
@@ -556,7 +561,10 @@ export async function featuredProductsForHome(productIds: string[]) {
   const imageByProduct = new Map<string, { url: string; alt: string }>();
   for (const row of images) {
     if (!imageByProduct.has(row.productId)) {
-      imageByProduct.set(row.productId, { url: `/api/media/${row.mediaId}`, alt: row.alt ?? "" });
+      imageByProduct.set(row.productId, {
+        url: mediaDeliveryUrl({ id: row.mediaId, url: row.url }),
+        alt: row.alt ?? "",
+      });
     }
   }
 

@@ -1,0 +1,139 @@
+{
+  "generatedAt": "2026-12-12T09:46:01.567Z",
+  "options": {
+    "dryRun": true,
+    "verify": false,
+    "inventory": false,
+    "resume": true,
+    "batchSize": 25,
+    "concurrency": 4
+  },
+  "summary": {
+    "localRecords": 8,
+    "processed": 8,
+    "migrated": 0,
+    "alreadyOnR2": 0,
+    "wouldMigrate": 0,
+    "missingLocal": 8,
+    "conflicts": 0,
+    "failed": 0,
+    "skippedPlaceholder": 0,
+    "verifiedOk": 0,
+    "verifyFailed": 0,
+    "estimatedUploadBytes": 0,
+    "orphanDiskFiles": 1,
+    "excludedDiskFiles": 1
+  },
+  "rows": [
+    {
+      "id": "552009fa-7195-496b-9ed7-1e54646e6a30",
+      "storageKey": "database/552009fa-7195-496b-9ed7-1e54646e6a30/jyoti_hydraulic_homepage_banner_no_logo_1920x650.jpg.jpeg",
+      "filename": "jyoti_hydraulic_homepage_banner_no_logo_1920x650.jpg.jpeg",
+      "mimeType": "image/jpeg",
+      "size": 183898,
+      "localPath": null,
+      "existingUrl": "/api/media/552009fa-7195-496b-9ed7-1e54646e6a30",
+      "proposedUrl": "https://pub-90435c255e76480fa0f8d1cef7fcd7d3.r2.dev/database/552009fa-7195-496b-9ed7-1e54646e6a30/jyoti_hydraulic_homepage_banner_no_logo_1920x650.jpg.jpeg",
+      "status": "missing_local",
+      "error": "Local file not found."
+    },
+    {
+      "id": "7b0ad127-ca0e-4f5d-8e0c-52190419bcc1",
+      "storageKey": "database/7b0ad127-ca0e-4f5d-8e0c-52190419bcc1/jyoti_hydraulic_power_pack_banner_1920x650.jpg.jpeg",
+      "filename": "jyoti_hydraulic_power_pack_banner_1920x650.jpg.jpeg",
+      "mimeType": "image/jpeg",
+      "size": 215495,
+      "localPath": null,
+      "existingUrl": "/api/media/7b0ad127-ca0e-4f5d-8e0c-52190419bcc1",
+      "proposedUrl": "https://pub-90435c255e76480fa0f8d1cef7fcd7d3.r2.dev/database/7b0ad127-ca0e-4f5d-8e0c-52190419bcc1/jyoti_hydraulic_power_pack_banner_1920x650.jpg.jpeg",
+      "status": "missing_local",
+      "error": "Local file not found."
+    },
+    {
+      "id": "68e6b3b9-0cb8-42fb-98a1-937530958656",
+      "storageKey": "database/68e6b3b9-0cb8-42fb-98a1-937530958656/jyoti_worm_gear_screw_jack_banner_1920x650.jpg.jpeg",
+      "filename": "jyoti_worm_gear_screw_jack_banner_1920x650.jpg.jpeg",
+      "mimeType": "image/jpeg",
+      "size": 217162,
+      "localPath": null,
+      "existingUrl": "/api/media/68e6b3b9-0cb8-42fb-98a1-937530958656",
+      "proposedUrl": "https://pub-90435c255e76480fa0f8d1cef7fcd7d3.r2.dev/database/68e6b3b9-0cb8-42fb-98a1-937530958656/jyoti_worm_gear_screw_jack_banner_1920x650.jpg.jpeg",
+      "status": "missing_local",
+      "error": "Local file not found."
+    },
+    {
+      "id": "d56da859-59b2-47ca-af93-a4ab761a3c78",
+      "storageKey": "database/d56da859-59b2-47ca-af93-a4ab761a3c78/jyoti_baling_press_machine_banner_1920x650.jpg.jpeg",
+      "filename": "jyoti_baling_press_machine_banner_1920x650.jpg.jpeg",
+      "mimeType": "image/jpeg",
+      "size": 306793,
+      "localPath": null,
+      "existingUrl": "/api/media/d56da859-59b2-47ca-af93-a4ab761a3c78",
+      "proposedUrl": "https://pub-90435c255e76480fa0f8d1cef7fcd7d3.r2.dev/database/d56da859-59b2-47ca-af93-a4ab761a3c78/jyoti_baling_press_machine_banner_1920x650.jpg.jpeg",
+      "status": "missing_local",
+      "error": "Local file not found."
+    },
+    {
+      "id": "2b5f289c-10d5-40db-bf59-7fbd6f8a822c",
+      "storageKey": "database/2b5f289c-10d5-40db-bf59-7fbd6f8a822c/jyoti_hydraulic_jacks_banner_1920x650.jpg.jpeg",
+      "filename": "jyoti_hydraulic_jacks_banner_1920x650.jpg.jpeg",
+      "mimeType": "image/jpeg",
+      "size": 236409,
+      "localPath": null,
+      "existingUrl": "/api/media/2b5f289c-10d5-40db-bf59-7fbd6f8a822c",
+      "proposedUrl": "https://pub-90435c255e76480fa0f8d1cef7fcd7d3.r2.dev/database/2b5f289c-10d5-40db-bf59-7fbd6f8a822c/jyoti_hydraulic_jacks_banner_1920x650.jpg.jpeg",
+      "status": "missing_local",
+      "error": "Local file not found."
+    },
+    {
+      "id": "d7d2b73c-59a4-40e5-99b4-ff56f84fe1c0",
+      "storageKey": "database/d7d2b73c-59a4-40e5-99b4-ff56f84fe1c0/logo.svg",
+      "filename": "logo.svg",
+      "mimeType": "image/svg+xml",
+      "size": 15574,
+      "localPath": null,
+      "existingUrl": "/api/media/d7d2b73c-59a4-40e5-99b4-ff56f84fe1c0",
+      "proposedUrl": "https://pub-90435c255e76480fa0f8d1cef7fcd7d3.r2.dev/database/d7d2b73c-59a4-40e5-99b4-ff56f84fe1c0/logo.svg",
+      "status": "missing_local",
+      "error": "Local file not found."
+    },
+    {
+      "id": "d0e4f74b-6425-4cf8-b77d-cb425bafcdf9",
+      "storageKey": "library/2026/10/d0e4f74b-6425-4cf8-b77d-cb425bafcdf9-WhatsApp-Image-2026-10-08-at-3.05.20-PM.jpeg",
+      "filename": "WhatsApp-Image-2026-10-08-at-3.05.20-PM.jpeg",
+      "mimeType": "image/jpeg",
+      "size": 91761,
+      "localPath": null,
+      "existingUrl": "/uploads/library/2026/10/d0e4f74b-6425-4cf8-b77d-cb425bafcdf9-WhatsApp-Image-2026-10-08-at-3.05.20-PM.jpeg",
+      "proposedUrl": "https://pub-90435c255e76480fa0f8d1cef7fcd7d3.r2.dev/library/2026/10/d0e4f74b-6425-4cf8-b77d-cb425bafcdf9-WhatsApp-Image-2026-10-08-at-3.05.20-PM.jpeg",
+      "status": "missing_local",
+      "error": "Local file not found."
+    },
+    {
+      "id": "0c1f7bad-66bc-466d-bd39-9fee2f0223e0",
+      "storageKey": "database/0c1f7bad-66bc-466d-bd39-9fee2f0223e0/WhatsApp-Image-2026-10-08-at-3.05.20-PM.jpeg",
+      "filename": "WhatsApp-Image-2026-10-08-at-3.05.20-PM.jpeg",
+      "mimeType": "image/jpeg",
+      "size": 91761,
+      "localPath": null,
+      "existingUrl": "/api/media/0c1f7bad-66bc-466d-bd39-9fee2f0223e0",
+      "proposedUrl": "https://pub-90435c255e76480fa0f8d1cef7fcd7d3.r2.dev/database/0c1f7bad-66bc-466d-bd39-9fee2f0223e0/WhatsApp-Image-2026-10-08-at-3.05.20-PM.jpeg",
+      "status": "missing_local",
+      "error": "Local file not found."
+    }
+  ],
+  "orphans": [
+    {
+      "absolutePath": "C:\\Zentrix Office\\jyoti-hydraulic\\public\\uploads\\wordpress\\catalogue\\97785039-973c-4d2e-8f7b-079324801cbc-e-catalogue-jyoti-hydraulic-new.pdf",
+      "relativeKey": "wordpress/catalogue/97785039-973c-4d2e-8f7b-079324801cbc-e-catalogue-jyoti-hydraulic-new.pdf",
+      "size": 3187973,
+      "extension": ".pdf"
+    }
+  ],
+  "excluded": [
+    {
+      "path": "C:\\Zentrix Office\\jyoti-hydraulic\\public\\uploads\\.gitkeep",
+      "reason": "Git keep file"
+    }
+  ]
+}

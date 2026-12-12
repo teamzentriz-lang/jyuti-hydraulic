@@ -1,4 +1,8 @@
-/** Stable URL for browser previews (admin + public). Local files are served via the media API. */
+/**
+ * Stable browser URL for CMS media.
+ * - Absolute http(s) URLs (R2 / CDN) are returned as-is.
+ * - Relative local paths use `/api/media/{id}` so local + R2 rows share one delivery path.
+ */
 export function mediaDeliveryUrl(item: { id: string; url: string }) {
   if (/^https?:\/\//i.test(item.url)) return item.url;
   return `/api/media/${item.id}`;

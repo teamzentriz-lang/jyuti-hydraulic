@@ -1,0 +1,104 @@
+{
+  "generatedAt": "2026-12-12T09:28:27.952Z",
+  "options": {
+    "dryRun": true,
+    "verify": false,
+    "inventory": false,
+    "resume": true,
+    "limit": 5,
+    "batchSize": 25,
+    "concurrency": 2
+  },
+  "summary": {
+    "localRecords": 789,
+    "processed": 5,
+    "migrated": 0,
+    "alreadyOnR2": 0,
+    "wouldMigrate": 5,
+    "missingLocal": 0,
+    "conflicts": 0,
+    "failed": 0,
+    "skippedPlaceholder": 0,
+    "verifiedOk": 0,
+    "verifyFailed": 0,
+    "estimatedUploadBytes": 447322,
+    "orphanDiskFiles": 1,
+    "excludedDiskFiles": 1
+  },
+  "rows": [
+    {
+      "id": "99de0a3d-cb6c-4c6f-990b-da03bae8b09e",
+      "storageKey": "wordpress/2022/09/99de0a3d-cb6c-4c6f-990b-da03bae8b09e-icon.png",
+      "filename": "icon.png",
+      "mimeType": "image/png",
+      "size": 638,
+      "localPath": "C:\\Zentrix Office\\jyoti-hydraulic\\public\\uploads\\wordpress\\2022\\09\\99de0a3d-cb6c-4c6f-990b-da03bae8b09e-icon.png",
+      "existingUrl": "/uploads/wordpress/2022/09/99de0a3d-cb6c-4c6f-990b-da03bae8b09e-icon.png",
+      "proposedUrl": "https://pub-90435c255e76480fa0f8d1cef7fcd7d3.r2.dev/wordpress/2022/09/99de0a3d-cb6c-4c6f-990b-da03bae8b09e-icon.png",
+      "status": "would_migrate",
+      "localSha256": "2ec2690a4141bc10e46d174dd49780c9756d3783748c615912746b6ea8153a9d"
+    },
+    {
+      "id": "5f72814f-a12d-4368-8f63-10538de70416",
+      "storageKey": "wordpress/2022/09/5f72814f-a12d-4368-8f63-10538de70416-bg-revslider-05.jpg",
+      "filename": "bg-revslider-05.jpg",
+      "mimeType": "image/jpeg",
+      "size": 157500,
+      "localPath": "C:\\Zentrix Office\\jyoti-hydraulic\\public\\uploads\\wordpress\\2022\\09\\5f72814f-a12d-4368-8f63-10538de70416-bg-revslider-05.jpg",
+      "existingUrl": "/uploads/wordpress/2022/09/5f72814f-a12d-4368-8f63-10538de70416-bg-revslider-05.jpg",
+      "proposedUrl": "https://pub-90435c255e76480fa0f8d1cef7fcd7d3.r2.dev/wordpress/2022/09/5f72814f-a12d-4368-8f63-10538de70416-bg-revslider-05.jpg",
+      "status": "would_migrate",
+      "localSha256": "f5bf61b3d6d4f8a6451d5d6eb18eefb8142d39527a0b016da1ad8bda14062e5d"
+    },
+    {
+      "id": "9caf9dd7-1955-4fc6-95d6-636bd381c877",
+      "storageKey": "wordpress/2022/09/9caf9dd7-1955-4fc6-95d6-636bd381c877-image-revslider-01.jpg",
+      "filename": "image-revslider-01.jpg",
+      "mimeType": "image/jpeg",
+      "size": 109118,
+      "localPath": "C:\\Zentrix Office\\jyoti-hydraulic\\public\\uploads\\wordpress\\2022\\09\\9caf9dd7-1955-4fc6-95d6-636bd381c877-image-revslider-01.jpg",
+      "existingUrl": "/uploads/wordpress/2022/09/9caf9dd7-1955-4fc6-95d6-636bd381c877-image-revslider-01.jpg",
+      "proposedUrl": "https://pub-90435c255e76480fa0f8d1cef7fcd7d3.r2.dev/wordpress/2022/09/9caf9dd7-1955-4fc6-95d6-636bd381c877-image-revslider-01.jpg",
+      "status": "would_migrate",
+      "localSha256": "2972fe87b34a7a40425441fc5d082e75ae4c868f7830969a556ee54ea22fd1c6"
+    },
+    {
+      "id": "e3d47301-9d82-4ffa-9b63-53837d581a4c",
+      "storageKey": "wordpress/2022/09/e3d47301-9d82-4ffa-9b63-53837d581a4c-cropped-favicon.png",
+      "filename": "cropped-favicon.png",
+      "mimeType": "image/png",
+      "size": 5929,
+      "localPath": "C:\\Zentrix Office\\jyoti-hydraulic\\public\\uploads\\wordpress\\2022\\09\\e3d47301-9d82-4ffa-9b63-53837d581a4c-cropped-favicon.png",
+      "existingUrl": "/uploads/wordpress/2022/09/e3d47301-9d82-4ffa-9b63-53837d581a4c-cropped-favicon.png",
+      "proposedUrl": "https://pub-90435c255e76480fa0f8d1cef7fcd7d3.r2.dev/wordpress/2022/09/e3d47301-9d82-4ffa-9b63-53837d581a4c-cropped-favicon.png",
+      "status": "would_migrate",
+      "localSha256": "18adcde0b7b1dc13b71e9187919558e722d4c10e4333066255a15645a8b514ca"
+    },
+    {
+      "id": "a637a8a7-8d07-4b0a-831b-c7bfe7dfbdf2",
+      "storageKey": "wordpress/2022/09/a637a8a7-8d07-4b0a-831b-c7bfe7dfbdf2-bg-revslider-04.jpg",
+      "filename": "bg-revslider-04.jpg",
+      "mimeType": "image/jpeg",
+      "size": 174137,
+      "localPath": "C:\\Zentrix Office\\jyoti-hydraulic\\public\\uploads\\wordpress\\2022\\09\\a637a8a7-8d07-4b0a-831b-c7bfe7dfbdf2-bg-revslider-04.jpg",
+      "existingUrl": "/uploads/wordpress/2022/09/a637a8a7-8d07-4b0a-831b-c7bfe7dfbdf2-bg-revslider-04.jpg",
+      "proposedUrl": "https://pub-90435c255e76480fa0f8d1cef7fcd7d3.r2.dev/wordpress/2022/09/a637a8a7-8d07-4b0a-831b-c7bfe7dfbdf2-bg-revslider-04.jpg",
+      "status": "would_migrate",
+      "localSha256": "7cb5ae57853ee3436f8d6815e3f4b4ac91ae3a74ead445acb5cc1532c80762e0"
+    }
+  ],
+  "orphans": [
+    {
+      "absolutePath": "C:\\Zentrix Office\\jyoti-hydraulic\\public\\uploads\\wordpress\\catalogue\\97785039-973c-4d2e-8f7b-079324801cbc-e-catalogue-jyoti-hydraulic-new.pdf",
+      "relativeKey": "wordpress/catalogue/97785039-973c-4d2e-8f7b-079324801cbc-e-catalogue-jyoti-hydraulic-new.pdf",
+      "size": 3187973,
+      "extension": ".pdf"
+    }
+  ],
+  "excluded": [
+    {
+      "path": "C:\\Zentrix Office\\jyoti-hydraulic\\public\\uploads\\.gitkeep",
+      "reason": "Git keep file"
+    }
+  ]
+}
