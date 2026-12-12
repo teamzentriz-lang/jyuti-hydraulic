@@ -3,20 +3,13 @@ import type { Metadata } from "next";
 import { AboutReveal } from "@/components/site/about-reveal";
 import { contentMetadata } from "@/components/site/content-view";
 import { GalleryGrid, type GalleryCard } from "@/components/site/gallery-grid";
-import {
-  extractYoutubeVideos,
-  youtubeEmbedUrl,
-  youtubeThumbUrl,
-} from "@/lib/cms/gallery-videos";
+import { galleryVideosFromCms, GalleryVideos } from "@/components/site/gallery-videos";
 import { galleryForSite, getSettings } from "@/lib/cms/queries";
 import { resolvePublishedContentByPath } from "@/lib/cms/published-content";
 import { getSite } from "@/lib/cms/site";
 import { isVideoMimeType } from "@/lib/media-upload";
 import { mediaDeliveryUrl } from "@/lib/media-url";
 import { siteOrigin } from "@/lib/paths";
-import { getDb } from "@/db";
-import { pages } from "@/db/schema";
-import { eq } from "drizzle-orm";
 
 export async function generateMetadata(): Promise<Metadata> {
   return listingMetadata("/gallery/", await defaultMetadata());
@@ -31,39 +24,6 @@ async function defaultMetadata(): Promise<Metadata> {
     alternates: { canonical: `${siteOrigin()}/gallery/` },
     robots: { index: true, follow: true },
   };
-}
-
-async function galleryVideosFromCms() {
-  const db = getDb();
-  const [row] = await db
-    .select({
-      body: pages.body,
-      customContent: pages.customContent,
-    })
-    .from(pages)
-    .where(eq(pages.path, "gallery"))
-    .limit(1);
-  const stored = row?.customContent?.galleryVideos;
-  if (Array.isArray(stored) && stored.length) {
-    return stored.flatMap((item) => {
-      if (!item || typeof item !== "object") return [];
-      const record = item as { id?: unknown; title?: unknown };
-      if (typeof record.id !== "string" || !record.id) return [];
-      return [
-        {
-          id: record.id,
-          title:
-            typeof record.title === "string" && record.title.trim()
-              ? record.title
-              : "Gallery video",
-        },
-      ];
-    });
-  }
-  return extractYoutubeVideos(row?.body || "").map((item) => ({
-    id: item.id,
-    title: item.title,
-  }));
 }
 
 export default async function GalleryPage() {
@@ -107,39 +67,8 @@ export default async function GalleryPage() {
         </div>
       </div>
       <div className="site-container media-library">
-        {videos.length ? (
-          <section className="gallery-videos about-in">
-            <div className="media-library__heading">
-              <div>
-                <p className="section-label">Video</p>
-                <h2>Watch our hydraulic systems in action</h2>
-              </div>
-            </div>
-            <ul className="gallery-video-grid">
-              {videos.map((video) => (
-                <li key={video.id}>
-                  <div className="gallery-video-card">
-                    <iframe
-                      src={youtubeEmbedUrl(video.id)}
-                      title={video.title}
-                      loading="lazy"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                      allowFullScreen
-                      referrerPolicy="strict-origin-when-cross-origin"
-                    />
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={youtubeThumbUrl(video.id)}
-                      alt=""
-                      className="gallery-video-card__fallback"
-                      hidden
-                    />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
+        <GalleryVideos videos={videos} />
+        <a href="/video/">View video gallery</a>
 
         <div className="media-library__heading about-in">
           <div>

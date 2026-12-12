@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 import { indexingHost } from "./src/lib/indexing";
 
+import { legacyProductPaths } from "./src/lib/footer-product-paths";
+
 const remotePatterns: NonNullable<NextConfig["images"]>["remotePatterns"] = [];
 
 const publicMedia = process.env.R2_PUBLIC_URL;
@@ -33,6 +35,12 @@ const nextConfig: NextConfig = {
 
   images: {
     remotePatterns,
+  },
+
+  async redirects() {
+    return Object.entries({ ...legacyProductPaths, "/videos/": "/video/" }).map(
+      ([source, destination]) => ({ source, destination, permanent: true }),
+    );
   },
 
   async headers() {
