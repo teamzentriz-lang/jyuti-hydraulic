@@ -38,9 +38,12 @@ const nextConfig: NextConfig = {
   },
 
   async redirects() {
-    return Object.entries({ ...legacyProductPaths, "/videos/": "/video/" }).map(
-      ([source, destination]) => ({ source, destination, permanent: true }),
-    );
+    return [
+      ...Object.entries(legacyProductPaths).map(([source, destination]) => ({
+        source, destination, statusCode: 301 as const,
+      })),
+      { source: "/videos/", destination: "/video/", permanent: true },
+    ];
   },
 
   async headers() {

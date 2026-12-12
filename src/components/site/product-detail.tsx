@@ -231,7 +231,8 @@ export async function ProductDetail({
   const cleanedArticleHtml = sourceOverviewHtml
     ? sanitizeRichText(normalizeProductEditorHtml(sourceOverviewHtml))
     : readableProductArticle(promoteLegacyHeadings(withoutTables(legacyArticleHtml)));
-  const title = content.title;
+  const quoteOnly = content.path === "products/3-hp-hydraulic-power-pack-price";
+  const title = quoteOnly ? "3 HP Hydraulic Power Pack" : content.title;
   const introductionLead = cleanPublicExcerpt(textOf(cleanedArticleHtml), 360);
   const summaryLead = content.summary
     ? cleanPublicExcerpt(content.summary, 360)
@@ -646,7 +647,9 @@ export async function ProductDetail({
               </a>
             ) : null}
           </nav>
+          {quoteOnly && <p>Request a quotation with your required pressure, flow rate and duty cycle. Ask our team to confirm the operating point for your configuration.</p>}
           <div className="product-summary__actions product-summary__actions--detailed">
+            {documents.length > 0 && <a href="#product-tab-downloads" className="site-btn-outline">Product documents</a>}
             <a href={certificateHref} className="site-btn-outline">
               <Award className="h-4 w-4" aria-hidden="true" /> View Certificates
             </a>
@@ -658,7 +661,7 @@ export async function ProductDetail({
                 rel="noopener noreferrer"
               >
                 <FileText className="h-4 w-4" aria-hidden="true" />
-                <span>View PDF</span>
+                <span>Product brochure</span>
               </a>
             ) : null}
             {content.enquiryEnabled !== false ? (
@@ -822,6 +825,7 @@ export async function ProductDetail({
                   <article>
                     <Link
                       href={publicPath(post.path)}
+                      aria-label={post.title}
                       className="article-visual"
                     >
                       {post.coverUrl ? (

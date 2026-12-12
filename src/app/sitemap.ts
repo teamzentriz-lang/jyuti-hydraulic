@@ -20,7 +20,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     db.select({ from: redirects.fromPath }).from(redirects).where(eq(redirects.active, true)),
   ]);
   const entries = new Map<string, { index: boolean; canonical: string | null }>();
-  for (const path of [...listingPaths, "/video/"]) entries.set(path, { index: true, canonical: null });
+  for (const path of [...listingPaths, "/video/", "/privacy/"]) entries.set(path, { index: true, canonical: null });
   for (const row of groups.flat()) entries.set(publicPath(row.path), row);
   for (const row of overrides) {
     const path = publicPath(row.path);

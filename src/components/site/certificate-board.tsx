@@ -59,7 +59,7 @@ export function CertificateBoard({ items }: { items: CertificateCard[] }) {
                 <span className="cert-item__index">{String(index + 1).padStart(2, "0")}</span>
               </span>
               <span className="credential-card__body">
-                <span>Certified</span>
+                <span>Document</span>
                 <h3>{labelFor(item, index)}</h3>
                 {item.caption && item.caption !== item.title ? <p>{item.caption}</p> : null}
               </span>

@@ -304,9 +304,26 @@ export function mergeProductsNavChildren(
   productsChildren: NavItem[],
 ): NavItem[] {
   if (!productsChildren.length) return headerNav;
-  return headerNav.map((item) =>
-    isProductsNavItem(item) ? { ...item, children: productsChildren } : item,
-  );
+  const families: [string, RegExp][] = [
+    ["/products/hydraulic-cylinders/", /cylinder/i],
+    ["/products/hydraulic-power-pack/", /power pack/i],
+    ["/products/worm-gear-screw-jack/", /worm gear screw jack/i],
+    ["/baling-machines/", /bal(?:ing|er)/i],
+  ];
+  const grouped = productsChildren.map(item => ({ ...item, children: [...item.children] }));
+  const familyPaths = new Set(families.map(([path]) => path));
+  const roots = grouped.filter(item => {
+    if (familyPaths.has(item.href) || item.children.length) return true;
+    const family = families.find(([path, pattern]) => pattern.test(item.label) && grouped.some(root => root.href === path));
+    const parent = family && grouped.find(root => root.href === family[0]);
+    if (!parent) return true;
+    const label = item.label === parent.label ? `${item.label} models` : item.label;
+    const existing = parent.children.find(child => child.href === item.href);
+    if (existing) parent.children = parent.children.map(child => child.href === item.href ? { ...child, label } : child);
+    else parent.children.push({ ...item, label });
+    return false;
+  });
+  return headerNav.map(item => isProductsNavItem(item) ? { ...item, children: roots } : item);
 }
 
 export function dedupeNavRoots(items: NavItem[]): NavItem[] {

@@ -18,6 +18,7 @@ const inquirySchema = z.object({
   company: z.string().trim().max(160).optional().default(""),
   subject: z.string().trim().max(200).optional().default(""),
   message: z.string().trim().min(4).max(5000),
+  requirements: z.string().trim().max(400),
   source: z.enum(["contact", "quote", "product"]).optional().default("quote"),
   pagePath: z.string().trim().max(300).optional().default(""),
 });
@@ -37,6 +38,7 @@ export async function submitInquiryAction(
     company: formData.get("company"),
     subject: formData.get("subject"),
     message: formData.get("message"),
+    requirements: formData.get("requirements") ?? "",
     source: formData.get("source") || "quote",
     pagePath: formData.get("pagePath"),
   });
@@ -46,6 +48,8 @@ export async function submitInquiryAction(
     };
   }
 
+  const message = [parsed.data.message, parsed.data.requirements && `Requirements: ${parsed.data.requirements}`]
+    .filter(Boolean).join("\n");
   const productId = String(formData.get("productId") ?? "").trim();
   let productEmail: string | null = null;
   try {
@@ -62,7 +66,7 @@ export async function submitInquiryAction(
         phone: parsed.data.phone,
         company: parsed.data.company,
         subject: parsed.data.subject,
-        message: parsed.data.message,
+        message,
         source: parsed.data.source,
         pagePath: parsed.data.pagePath || null,
         productId: product?.id ?? null,
@@ -95,7 +99,7 @@ export async function submitInquiryAction(
       parsed.data.subject ? `Product: ${parsed.data.subject}` : "",
       parsed.data.pagePath ? `Page: ${parsed.data.pagePath}` : "",
       "",
-      parsed.data.message,
+      message,
     ].filter((line) => line !== "");
     await sendEnquiryEmail({
       to,

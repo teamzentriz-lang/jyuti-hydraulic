@@ -627,7 +627,7 @@ export async function getHome() {
         : defaultClients;
     const testimonials =
       row.testimonials && row.testimonials.length > 0
-        ? row.testimonials
+        ? row.testimonials.filter(item => item.author.trim() && !/^(?:industrial equipment customer|manufacturing customer|OEM customer|anonymous)$/i.test(item.author.trim()))
         : defaultTestimonials;
     const strengths =
       row.strengths && row.strengths.length > 0

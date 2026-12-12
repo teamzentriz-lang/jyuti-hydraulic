@@ -7,6 +7,7 @@ import { siteOrigin } from "@/lib/paths";
 
 export const metadata = {
   title: "Videos | Jyoti Hydraulic",
+  description: "Watch Jyoti Hydraulic equipment demonstrations and see hydraulic power packs and lifting systems in use.",
   alternates: { canonical: siteOrigin() + "/video/" },
 };
 

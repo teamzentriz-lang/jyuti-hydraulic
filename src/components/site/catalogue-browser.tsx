@@ -229,7 +229,7 @@ export function CatalogueBrowser({
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={client.logo}
-                    alt={index < clientLogos.length ? `${client.name} logo` : ""}
+                    alt={index < clientLogos.length && !/^(?:logo|client|image)?$/i.test(client.name.trim()) ? client.name : ""}
                   />
                 </div>
               ))}

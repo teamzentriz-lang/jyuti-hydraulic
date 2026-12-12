@@ -1,3 +1,4 @@
+import { PhoneLinks, salesPhones } from "./phone-links";
 import type { ReactNode } from "react";
 
 function formatHours(value: string) {
@@ -45,8 +46,7 @@ export async function ContactSection({
     (contact.emailSecondary?.trim() || settings.emailSecondary) !== email
       ? contact.emailSecondary?.trim() || settings.emailSecondary
       : "";
-  const phone = contact.phone?.trim() || settings.phonePrimary;
-  const phoneSecondary = settings.phoneSecondary;
+  const phone = salesPhones(settings.phonePrimary, contact.phone, settings.phoneSecondary);
   const summary =
     contact.subtitle?.trim() ||
     contact.description?.trim() ||
@@ -57,17 +57,7 @@ export async function ContactSection({
       ? {
           label: "Call Us",
           value: (
-            <>
-              <a href={`tel:${phone.replace(/\s/g, "")}`}>{phone}</a>
-              {phoneSecondary ? (
-                <>
-                  <br />
-                  <a href={`tel:${phoneSecondary.replace(/\s/g, "")}`}>
-                    {phoneSecondary}
-                  </a>
-                </>
-              ) : null}
-            </>
+            <PhoneLinks value={phone} />
           ),
         }
       : null,

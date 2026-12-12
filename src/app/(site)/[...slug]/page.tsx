@@ -8,7 +8,6 @@ import {
   getSite,
   resolvePublishedContent,
 } from "@/lib/cms/site";
-import { noIndexRobots } from "@/lib/seo-robots";
 import { mediaDeliveryUrl } from "@/lib/media-url";
 import { siteOrigin } from "@/lib/paths";
 
@@ -21,7 +20,11 @@ export async function generateMetadata({
   const content =
     (await resolvePublishedContent(slug)) ??
     (slug.length === 1 && slug[0] === "about-us" ? fallbackAboutContent : null);
-  if (!content) return { robots: noIndexRobots };
+  if (!content) {
+    const rule = await findActiveRedirect(`/${slug.join("/")}/`);
+    if (rule) redirect(rule.toPath);
+    notFound();
+  }
   const site = await getSite();
   const metadata = contentMetadata(content, site.settings.companyName);
   if (content.kind === "location") {
