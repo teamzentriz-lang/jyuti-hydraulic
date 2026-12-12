@@ -1,7 +1,7 @@
+import { assertStorageReadyForUploads } from "@/lib/storage/config";
 import {
   createStorageProvider,
   createStorageProviderForRecord,
-  currentStorageDriver,
 } from "@/lib/storage/factory";
 import { safeFilename } from "@/lib/storage/keys";
 import type { StorageDriver, StorageProvider, StoredFile, UploadInput } from "@/lib/storage/types";
@@ -10,10 +10,16 @@ import { assertUpload, assertUploadBuffer } from "@/lib/storage/validation";
 let activeProvider: StorageProvider | null = null;
 
 function getActiveProvider(): StorageProvider {
-  if (!activeProvider || activeProvider.driver !== currentStorageDriver()) {
-    activeProvider = createStorageProvider();
+  const driver = assertStorageReadyForUploads();
+  if (!activeProvider || activeProvider.driver !== driver) {
+    activeProvider = createStorageProvider(driver);
   }
   return activeProvider;
+}
+
+/** Test helper — clears the cached active provider after env changes. */
+export function resetStorageProviderCache() {
+  activeProvider = null;
 }
 
 export class StorageService {
@@ -27,6 +33,8 @@ export class StorageService {
       mimeType: input.mimeType,
       size: input.body.length,
     });
+    // Re-resolve so R2 misconfiguration cannot fall through to a stale local provider.
+    assertStorageReadyForUploads();
     return getActiveProvider().upload(input);
   }
 
