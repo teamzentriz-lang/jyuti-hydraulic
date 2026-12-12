@@ -220,7 +220,7 @@ export function CKEditorField({
   const openImagePicker = () => {
     setImagePickerOpen(true);
     setPickerError("");
-    void fetch("/api/admin/media/")
+    void fetch("/api/admin/media/?limit=120")
       .then(async (response) => {
         const data = (await response.json()) as {
           items?: MediaItem[];
