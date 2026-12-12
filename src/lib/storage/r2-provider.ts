@@ -24,12 +24,12 @@ export type R2ObjectMeta = {
   etag?: string;
 };
 
-export function readR2ConfigFromEnv(): R2Config {
-  const accountId = process.env.R2_ACCOUNT_ID;
-  const accessKeyId = process.env.R2_ACCESS_KEY_ID;
-  const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY;
-  const bucket = process.env.R2_BUCKET_NAME ?? process.env.R2_BUCKET;
-  const publicUrl = process.env.R2_PUBLIC_URL;
+export function readR2ConfigFromEnv(env: NodeJS.ProcessEnv = process.env): R2Config {
+  const accountId = env.R2_ACCOUNT_ID?.trim();
+  const accessKeyId = env.R2_ACCESS_KEY_ID?.trim();
+  const secretAccessKey = env.R2_SECRET_ACCESS_KEY?.trim();
+  const bucket = (env.R2_BUCKET_NAME ?? env.R2_BUCKET)?.trim();
+  const publicUrl = env.R2_PUBLIC_URL?.trim();
   if (!accountId || !accessKeyId || !secretAccessKey || !bucket || !publicUrl) {
     throw new CmsError(
       "R2 storage is selected, but R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME (or R2_BUCKET), and R2_PUBLIC_URL are not all set.",

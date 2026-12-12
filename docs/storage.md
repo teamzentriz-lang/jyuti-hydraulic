@@ -21,6 +21,20 @@ Public pages should resolve browser URLs through `mediaDeliveryUrl()` / `GET /ap
 - **local** rows → API streams bytes from disk
 - **r2** rows → API **302** redirects to `R2_PUBLIC_URL/...`
 
+## Provider resolution
+
+Centralized in `src/lib/storage/config.ts`:
+
+1. Prefer `STORAGE_PROVIDER`
+2. Else use legacy `STORAGE_DRIVER`
+3. Else default to `local`
+
+If both are set to different values, resolution **throws** (no silent pick). Values are trimmed and lowercased. Only `local` and `r2` are allowed.
+
+When the resolved provider is `r2`, all of `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` (or `R2_BUCKET`), and `R2_PUBLIC_URL` are required. Production startup (`instrumentation.ts`) and `POST /api/admin/media` validate this and **never** fall back to local storage.
+
+Per-row `media.storage_driver` still controls delivery for existing files (independent of the global env).
+
 ## Development (local)
 
 ```env
@@ -33,12 +47,13 @@ Files are written to `{project}/public/uploads/{storageKey}` and served as `{LOC
 
 Legacy uploads under `./storage/` (older keys such as `media/YYYY/MM/...`) are still read and deleted when needed. New uploads use `public/uploads/`.
 
-`STORAGE_DRIVER=local` is still accepted as an alias for `STORAGE_PROVIDER`.
+`STORAGE_DRIVER=local` is still accepted as an alias for `STORAGE_PROVIDER` when `STORAGE_PROVIDER` is unset, or when both match.
 
 ## Production (Cloudflare R2)
 
 ```env
 STORAGE_PROVIDER=r2
+STORAGE_DRIVER=r2
 R2_ACCOUNT_ID=
 R2_ACCESS_KEY_ID=
 R2_SECRET_ACCESS_KEY=
@@ -46,7 +61,7 @@ R2_BUCKET_NAME=jyutihydraulic
 R2_PUBLIC_URL=https://your-public-or-custom-domain
 ```
 
-`R2_BUCKET` is supported as an alias for `R2_BUCKET_NAME`.
+Keep `STORAGE_PROVIDER` and `STORAGE_DRIVER` equal if both are present. `R2_BUCKET` is supported as an alias for `R2_BUCKET_NAME`.
 
 The S3 API endpoint is derived automatically:
 

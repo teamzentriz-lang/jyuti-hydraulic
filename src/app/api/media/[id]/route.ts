@@ -4,20 +4,10 @@ import { getDb } from "@/db";
 import { classifyDatabaseError } from "@/db/errors";
 import { media, mediaBlobs } from "@/db/schema";
 import { ensureSingletons } from "@/lib/cms/queries";
-import { isWordPressUploadUrl } from "@/lib/media-url";
+import { localLegacyFallbackUrl, resolveMediaApiDelivery } from "@/lib/media-url";
 import { storageService } from "@/lib/storage";
 
 export const runtime = "nodejs";
-
-function r2PublicObjectUrl(storageKey: string, storedUrl: string) {
-  if (/^https?:\/\//i.test(storedUrl) && !isWordPressUploadUrl(storedUrl)) {
-    return storedUrl;
-  }
-  const base = process.env.R2_PUBLIC_URL?.replace(/\/$/, "");
-  if (!base) return null;
-  const encoded = storageKey.split("/").map(encodeURIComponent).join("/");
-  return `${base}/${encoded}`;
-}
 
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   const { id: rawId } = await context.params;
@@ -29,10 +19,11 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   const [file] = await db.select().from(media).where(eq(media.id, id)).limit(1);
   if (!file) return new NextResponse("Not found", { status: 404 });
 
-  // R2 rows must never fall through to WordPress legacy URLs.
-  if (file.storageDriver === "r2") {
-    const target = r2PublicObjectUrl(file.storageKey, file.url);
-    if (target) return NextResponse.redirect(target);
+  const delivery = resolveMediaApiDelivery(file);
+  if (delivery.kind === "r2-redirect") {
+    return NextResponse.redirect(delivery.url);
+  }
+  if (delivery.kind === "r2-misconfigured") {
     return new NextResponse("R2 public URL is not configured.", { status: 503 });
   }
 
@@ -70,9 +61,9 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       },
     });
   } catch {
-    if (file.legacyUrl && /^https?:\/\//i.test(file.legacyUrl)) {
-      return NextResponse.redirect(file.legacyUrl);
-    }
+    // Local / missing-object fallback only — never used for storage_driver=r2.
+    const legacy = localLegacyFallbackUrl(file.legacyUrl);
+    if (legacy) return NextResponse.redirect(legacy);
     return new NextResponse("Not found", { status: 404 });
   }
 }

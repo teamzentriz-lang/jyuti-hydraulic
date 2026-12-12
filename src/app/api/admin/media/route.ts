@@ -8,7 +8,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/authorization";
 import { revalidatePublicSite } from "@/lib/cms/revalidate-public";
 import { deleteStoredObject, saveUpload, storedFilenameFromUpload } from "@/lib/storage";
-import { currentStorageDriver } from "@/lib/storage/factory";
+import { assertStorageReadyForUploads } from "@/lib/storage/config";
 import { assertUpload } from "@/lib/storage/validation";
 
 export const runtime = "nodejs";
@@ -66,6 +66,9 @@ export async function POST(request: Request) {
     if (!user) return NextResponse.json({ error: "Sign in again." }, { status: 401 });
     if (!hasPermission(user, "media.manage")) return NextResponse.json({ error: "You do not have access to media." }, { status: 403 });
 
+    // Fail fast when R2 is selected but misconfigured — never write a local row by accident.
+    const activeDriver = assertStorageReadyForUploads();
+
     const form = await request.formData();
     const files = form.getAll("files").filter((file): file is File => file instanceof File);
     if (!files.length) return NextResponse.json({ error: "Choose a file to upload." }, { status: 400 });
@@ -76,7 +79,7 @@ export async function POST(request: Request) {
     const items = [];
     for (const file of files) {
       const id = randomUUID();
-      const useDatabaseStorage = Boolean(process.env.VERCEL) && currentStorageDriver() === "local";
+      const useDatabaseStorage = Boolean(process.env.VERCEL) && activeDriver === "local";
 
       if (useDatabaseStorage) {
         assertUpload(file);
