@@ -1,4 +1,10 @@
-/** Stable URL for browser previews (admin + public). Local files are served via the media API. */
+/**
+ * Stable browser URL for CMS media (local + R2).
+ * - Absolute http(s) URLs (R2 / CDN) are returned as-is.
+ * - Static `/brand/` assets stay on the app origin.
+ * - Legacy WordPress URLs are a fallback when local/R2 bytes are missing.
+ * - Otherwise `/api/media/{id}` streams local files or redirects R2 rows.
+ */
 export function mediaDeliveryUrl(item: { id: string; url: string; legacyUrl?: string | null }) {
   if (/^https?:\/\//i.test(item.url)) return item.url;
   if (item.url.startsWith("/brand/")) return item.url;

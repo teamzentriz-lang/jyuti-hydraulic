@@ -18,6 +18,12 @@ export type R2Config = {
   publicUrl: string;
 };
 
+export type R2ObjectMeta = {
+  contentLength?: number;
+  contentType?: string;
+  etag?: string;
+};
+
 export function readR2ConfigFromEnv(): R2Config {
   const accountId = process.env.R2_ACCOUNT_ID;
   const accessKeyId = process.env.R2_ACCESS_KEY_ID;
@@ -50,6 +56,7 @@ export class R2StorageProvider implements StorageProvider {
         accessKeyId: config.accessKeyId,
         secretAccessKey: config.secretAccessKey,
       },
+      maxAttempts: 3,
     });
   }
 
@@ -57,15 +64,23 @@ export class R2StorageProvider implements StorageProvider {
     return `${this.config.publicUrl}/${key.split("/").map(encodeURIComponent).join("/")}`;
   }
 
-  async exists(key: string): Promise<boolean> {
+  async head(key: string): Promise<R2ObjectMeta | null> {
     try {
-      await this.client.send(
+      const response = await this.client.send(
         new HeadObjectCommand({ Bucket: this.config.bucket, Key: key }),
       );
-      return true;
+      return {
+        contentLength: response.ContentLength,
+        contentType: response.ContentType,
+        etag: response.ETag?.replaceAll('"', ""),
+      };
     } catch {
-      return false;
+      return null;
     }
+  }
+
+  async exists(key: string): Promise<boolean> {
+    return (await this.head(key)) !== null;
   }
 
   async getObject(key: string): Promise<Buffer> {
@@ -94,6 +109,7 @@ export class R2StorageProvider implements StorageProvider {
         Key: storageKey,
         Body: input.body,
         ContentType: input.mimeType,
+        ContentLength: input.body.length,
       }),
     );
 

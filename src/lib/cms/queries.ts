@@ -1198,7 +1198,7 @@ export async function migratedCategoryShowcases(
     for (const row of images) {
       if (!imageByProduct.has(row.productId)) {
         imageByProduct.set(row.productId, {
-          url: `/api/media/${row.mediaId}`,
+          url: mediaDeliveryUrl({ id: row.mediaId, url: row.url, legacyUrl: row.legacyUrl }),
           alt: row.alt ?? "",
         });
       }
@@ -1255,7 +1255,7 @@ export async function featuredProductsForHome(productIds: string[]) {
   for (const row of images) {
     if (!imageByProduct.has(row.productId)) {
       imageByProduct.set(row.productId, {
-        url: `/api/media/${row.mediaId}`,
+        url: mediaDeliveryUrl({ id: row.mediaId, url: row.url, legacyUrl: row.legacyUrl }),
         alt: row.alt ?? "",
       });
     }

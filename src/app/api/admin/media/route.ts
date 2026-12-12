@@ -6,10 +6,10 @@ import { CmsError } from "@/db/errors";
 import { media, mediaBlobs } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/authorization";
-import { deleteStoredObject, saveUpload } from "@/lib/storage";
+import { revalidatePublicSite } from "@/lib/cms/revalidate-public";
+import { deleteStoredObject, saveUpload, storedFilenameFromUpload } from "@/lib/storage";
 import { currentStorageDriver } from "@/lib/storage/factory";
 import { assertUpload } from "@/lib/storage/validation";
-import { storedFilenameFromUpload } from "@/lib/storage";
 
 export const runtime = "nodejs";
 
@@ -124,6 +124,8 @@ export async function POST(request: Request) {
         throw error;
       }
     }
+
+    revalidatePublicSite();
 
     return NextResponse.json({ items });
   } catch (error) {
