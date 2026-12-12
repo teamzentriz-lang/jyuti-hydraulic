@@ -9,6 +9,7 @@ import { PageHtmlBlock } from "@/components/site/page-html-block";
 
 import type { SiteContext } from "@/lib/cms/site";
 
+import { legacyProductPaths } from "@/lib/footer-product-paths";
 import { footerProductLinks } from "@/lib/site-skeleton";
 import { publicPath } from "@/lib/paths";
 import { mediaDeliveryUrl } from "@/lib/media-url";
@@ -270,9 +271,10 @@ export async function SiteShell({
                 const configured = configuredLinks.find((item) =>
                   item.label.trim().toLowerCase() === product.label.toLowerCase()
                 );
+                const href = configured?.href || product.href;
                 return (
                   <li key={product.href}>
-                    <Link href={configured?.href || product.href} prefetch={false} className="text-white/90 hover:underline">
+                    <Link href={legacyProductPaths[href] ?? href} prefetch={false} className="text-white/90 hover:underline">
                       {product.label}
                     </Link>
                   </li>

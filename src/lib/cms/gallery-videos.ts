@@ -15,7 +15,7 @@ export function extractYoutubeVideos(html: string): {
 
   const remember = (raw: string, title = "Gallery video") => {
     const match = raw.match(
-      /(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{6,})/i,
+      /(?:youtube\.com\/(?:watch\?(?:[^\s"<>#&]*&)*?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/i,
     );
     const id = match?.[1];
     if (!id || found.has(id)) return;
@@ -32,7 +32,7 @@ export function extractYoutubeVideos(html: string): {
     remember(match[1]);
   }
   for (const match of decoded.matchAll(
-    /(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/)|youtu\.be\/)[a-zA-Z0-9_-]{6,}/gi,
+    /(?:youtube\.com\/(?:watch\?(?:[^\s"<>#&]*&)*?v=|embed\/|shorts\/)|youtu\.be\/)[a-zA-Z0-9_-]{11}/gi,
   )) {
     remember(match[0]);
   }
