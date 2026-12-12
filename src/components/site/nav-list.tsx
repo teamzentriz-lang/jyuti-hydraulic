@@ -1,11 +1,18 @@
 import Link from "next/link";
+import { cleanPublicTitle } from "@/lib/cms/clean-copy";
 import type { NavItem } from "@/lib/cms/site";
 
 function isExternal(href: string) {
   return /^https?:\/\//i.test(href);
 }
 
-function NavLink({ item, variant }: { item: NavItem; variant: "header" | "footer" | "default" }) {
+function NavLink({
+  item,
+  variant,
+}: {
+  item: NavItem;
+  variant: "header" | "footer" | "default";
+}) {
   const className =
     variant === "header"
       ? "hover:text-white hover:underline"
@@ -14,14 +21,19 @@ function NavLink({ item, variant }: { item: NavItem; variant: "header" | "footer
         : "hover:underline";
   if (isExternal(item.href)) {
     return (
-      <a href={item.href} className={className} target={item.openInNewTab ? "_blank" : undefined} rel="noopener noreferrer">
-        {item.label}
+      <a
+        href={item.href}
+        className={className}
+        target={item.openInNewTab ? "_blank" : undefined}
+        rel="noopener noreferrer"
+      >
+        {cleanPublicTitle(item.label)}
       </a>
     );
   }
   return (
-    <Link href={item.href} className={className}>
-      {item.label}
+    <Link href={item.href} className={className} prefetch={false}>
+      {cleanPublicTitle(item.label)}
     </Link>
   );
 }

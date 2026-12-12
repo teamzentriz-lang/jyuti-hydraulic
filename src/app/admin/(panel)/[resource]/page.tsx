@@ -6,12 +6,17 @@ import { Notice, PageHeader } from "@/components/admin/page-header";
 import { formatBytes, formatWhen, StatusPill } from "@/components/admin/status-pill";
 import { secondaryButtonClass } from "@/components/admin/styles";
 import { requireUser } from "@/lib/auth";
+import { canAccessResource, hasPermission, permissionForResource } from "@/lib/authorization";
 import { isResourceKey, resources } from "@/lib/cms/resources";
 import { listRecords } from "@/lib/cms/queries";
 import { currentStorageDriver } from "@/lib/storage";
+import { ResourceListActions } from "@/components/admin/resource-list-actions";
+import { ProductListActions } from "@/components/admin/product-list-actions";
 
-const dateKeys = new Set(["updatedAt", "createdAt", "publishedAt"]);
-const pillKeys = new Set(["status", "active"]);
+const actionsResources = new Set(["products", "posts", "pages", "product-categories", "locations", "exports", "page-html"]);
+
+const dateKeys = new Set(["updatedAt", "createdAt", "publishedAt", "occurredAt", "dueAt", "nextFollowUpAt"]);
+const pillKeys = new Set(["status", "active", "stage", "priority", "isActive"]);
 
 export default async function ResourceListPage({
   params,
@@ -24,10 +29,11 @@ export default async function ResourceListPage({
   if (!isResourceKey(key)) notFound();
   const config = resources[key];
   const user = await requireUser();
-  if (config.adminOnly && user.role !== "admin") redirect("/admin/");
+  if (!canAccessResource(user, key) || (key === "users" && user.systemRole !== "super_admin")) redirect("/admin/");
+  const canEdit = hasPermission(user, permissionForResource(key));
 
   const page = Number(query.page ?? "1");
-  const result = await listRecords(key, { q: query.q, page: Number.isFinite(page) ? page : 1 });
+  const result = await listRecords(key, { q: query.q, page: Number.isFinite(page) ? page : 1, user });
   const totalPages = Math.max(1, Math.ceil(result.total / result.pageSize));
   const search = query.q ? `&q=${encodeURIComponent(query.q)}` : "";
 
@@ -38,7 +44,7 @@ export default async function ResourceListPage({
         title={config.label}
         description={config.description}
         action={
-          config.allowCreate === false ? null : (
+          config.allowCreate === false || !canEdit ? null : (
             <Link href={`/admin/${key}/new`} className={secondaryButtonClass}>
               New {config.singular.toLowerCase()}
             </Link>
@@ -46,7 +52,7 @@ export default async function ResourceListPage({
         }
       />
       {query.error ? <Notice tone="error">{query.error}</Notice> : null}
-      {key === "media" ? <MediaUploader driver={currentStorageDriver()} /> : null}
+      {key === "media" && canEdit ? <MediaUploader driver={currentStorageDriver()} /> : null}
       <form className="mb-4 flex gap-2" action={`/admin/${key}/`}>
         <input
           name="q"
@@ -65,6 +71,9 @@ export default async function ResourceListPage({
                   {column.label}
                 </th>
               ))}
+              {actionsResources.has(key) ? (
+                <th className="px-3 py-2 font-semibold">Actions</th>
+              ) : null}
             </tr>
           </thead>
           <tbody>
@@ -106,6 +115,24 @@ export default async function ResourceListPage({
                     </td>
                   );
                 })}
+                {actionsResources.has(key) ? (
+                  <td className="px-3 py-3 align-middle">
+                    {key === "products" ? (
+                      <ProductListActions
+                        id={String(row.id)}
+                        path={String(row.path ?? "")}
+                        published={row.status === "published"}
+                      />
+                    ) : (
+                      <ResourceListActions
+                        resource={key}
+                        id={String(row.id)}
+                        path={String(row.path ?? "")}
+                        published={key === "page-html" ? row.isActive === true : row.status === "published"}
+                      />
+                    )}
+                  </td>
+                ) : null}
               </tr>
             ))}
           </tbody>

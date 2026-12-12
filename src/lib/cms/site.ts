@@ -1,13 +1,20 @@
 import { cache } from "react";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
-import { footerSettings, headerSettings, navLinks, redirects } from "@/db/schema";
 import {
-  ensureSingletons,
+  footerSettings,
+  headerSettings,
+  media,
+  navLinks,
+  redirects,
+  siteHtmlSettings,
+} from "@/db/schema";
+import { pageHtmlOverrides } from "@/db/schema-cms";
+import { storageService } from "@/lib/storage";
+import {
   getFooterSettings,
   getHeaderSettings,
   getSettings,
-  mediaItems,
   type MediaItem,
 } from "@/lib/cms/queries";
 import {
@@ -21,6 +28,7 @@ import {
   dedupeNavRoots,
   mergeProductsNavChildren,
 } from "@/lib/cms/product-nav";
+import { withBrandDefaults } from "@/lib/brand";
 import { normalizePath, publicPath } from "@/lib/paths";
 
 export type { PublishedContent };
@@ -42,6 +50,16 @@ export type SiteContext = {
   footerLogo: MediaItem | null;
   headerNav: NavItem[];
   footerNav: NavItem[];
+  html: {
+    commonHeaderHtml: string;
+    commonFooterHtml: string;
+    overrides: {
+      path: string;
+      headerHtml: string;
+      footerHtml: string;
+      isActive: boolean;
+    }[];
+  };
 };
 
 function buildNavTree(
@@ -76,36 +94,144 @@ function buildNavTree(
   return roots;
 }
 
+async function loadAvailableMedia(ids: string[]) {
+  const available = new Map<string, MediaItem>();
+  if (!ids.length) return available;
+  const rows = await getDb()
+    .select({
+      id: media.id,
+      url: media.url,
+      filename: media.filename,
+      alt: media.alt,
+      mimeType: media.mimeType,
+      storageKey: media.storageKey,
+      storageDriver: media.storageDriver,
+      legacyUrl: media.legacyUrl,
+    })
+    .from(media)
+    .where(inArray(media.id, ids));
+  for (const row of rows) {
+    const remote =
+      /^https?:\/\//i.test(row.url) ||
+      Boolean(row.legacyUrl && /^https?:\/\//i.test(row.legacyUrl));
+    let local = false;
+    try {
+      local = await storageService.exists(row.storageKey, row.storageDriver);
+    } catch {
+      local = false;
+    }
+    if (!local && !remote) continue;
+    available.set(row.id, {
+      id: row.id,
+      url: row.url,
+      filename: row.filename,
+      alt: row.alt,
+      mimeType: row.mimeType,
+    });
+  }
+  return available;
+}
+
 export const getSite = cache(async (): Promise<SiteContext> => {
-  await ensureSingletons();
-  const [settings, header, footer] = await Promise.all([getSettings(), getHeaderSettings(), getFooterSettings()]);
+  const [settings, header, footer] = await Promise.all([
+    getSettings(),
+    getHeaderSettings(),
+    getFooterSettings(),
+  ]);
   const db = getDb();
+  const [htmlSettings, htmlOverrides] = await Promise.all([
+    db
+      .select()
+      .from(siteHtmlSettings)
+      .where(eq(siteHtmlSettings.id, "default"))
+      .limit(1),
+    db
+      .select()
+      .from(pageHtmlOverrides)
+      .where(eq(pageHtmlOverrides.isActive, true)),
+  ]);
   const navRows = await db
     .select()
     .from(navLinks)
     .where(eq(navLinks.isActive, true))
     .orderBy(asc(navLinks.sortOrder));
   const catalogNav = await buildCatalogNavItems(db);
-  const headerNavTree = dedupeNavRoots(buildNavTree(navRows.filter((row) => row.location === "header")));
-  const productsMenuNav = buildProductsDropdownNav(navRows, headerNavTree, catalogNav);
-  const mediaIds = [header.logoId, header.mobileLogoId, footer.logoId, settings.logoId].filter(
-    (id): id is string => Boolean(id),
+  const headerNavTree = dedupeNavRoots(
+    buildNavTree(navRows.filter((row) => row.location === "header")),
   );
+  const productsMenuNav = buildProductsDropdownNav(
+    navRows,
+    headerNavTree,
+    catalogNav,
+  );
+  const mediaIds = [
+    header.logoId,
+    header.mobileLogoId,
+    footer.logoId,
+    settings.logoId,
+  ].filter((id): id is string => Boolean(id));
   const uniqueMediaIds = [...new Set(mediaIds)];
-  const media = uniqueMediaIds.length ? await mediaItems(uniqueMediaIds) : [];
-  const mediaById = new Map(media.map((item) => [item.id, item]));
+  const mediaById = await loadAvailableMedia(uniqueMediaIds);
   const siteLogo = settings.logoId ? mediaById.get(settings.logoId) : undefined;
+  const headerNav = mergeProductsNavChildren(headerNavTree, productsMenuNav);
+  const footerNav = dedupeNavRoots(
+    buildNavTree(navRows.filter((row) => row.location === "footer")),
+  );
   return {
-    settings,
+    settings: withBrandDefaults(settings),
     header,
     footer,
-    logo: (header.logoId ? mediaById.get(header.logoId) : undefined) ?? siteLogo ?? null,
-    mobileLogo: header.mobileLogoId ? (mediaById.get(header.mobileLogoId) ?? null) : null,
+    logo: header.logoId
+      ? (mediaById.get(header.logoId) ?? null)
+      : (siteLogo ?? null),
+    mobileLogo: header.mobileLogoId
+      ? (mediaById.get(header.mobileLogoId) ?? null)
+      : null,
     footerLogo: footer.logoId ? (mediaById.get(footer.logoId) ?? null) : null,
-    headerNav: mergeProductsNavChildren(headerNavTree, productsMenuNav),
-    footerNav: dedupeNavRoots(buildNavTree(navRows.filter((row) => row.location === "footer"))),
+    headerNav: headerNav.length ? headerNav : fallbackHeaderNav(catalogNav),
+    footerNav: footerNav.length ? footerNav : fallbackFooterNav(catalogNav),
+    html: {
+      commonHeaderHtml: htmlSettings[0]?.commonHeaderHtml ?? "",
+      commonFooterHtml: htmlSettings[0]?.commonFooterHtml ?? "",
+      overrides: htmlOverrides,
+    },
   };
 });
+
+function navItem(
+  id: string,
+  label: string,
+  href: string,
+  children: NavItem[] = [],
+): NavItem {
+  return { id, label, href, openInNewTab: false, children };
+}
+
+function fallbackHeaderNav(catalog: NavItem[]): NavItem[] {
+  return [
+    navItem("home", "Home", "/"),
+    navItem("about", "About us", publicPath("about-us")),
+    navItem("products", "Products", catalog[0]?.href || "/products/", catalog),
+    navItem("blogs", "Blogs", publicPath("blogs")),
+    navItem("gallery", "Gallery", publicPath("gallery")),
+    navItem("certificates", "Certificates", publicPath("certificates")),
+    navItem("catalogue", "Catalogue", publicPath("catalogue")),
+    navItem("contact", "Contact", publicPath("contact")),
+  ];
+}
+
+function fallbackFooterNav(catalog: NavItem[]): NavItem[] {
+  return [
+    navItem("footer-home", "Home", "/"),
+    navItem("footer-about", "About Us", publicPath("about-us")),
+    navItem("footer-products", "Products", catalog[0]?.href || "/products/"),
+    navItem("footer-blogs", "Blogs", publicPath("blogs")),
+    navItem("footer-contact", "Contact Us", publicPath("contact")),
+    ...catalog
+      .slice(0, 3)
+      .map((item) => navItem(`footer-${item.id}`, item.label, item.href)),
+  ];
+}
 
 export async function findActiveRedirect(requestPath: string) {
   const db = getDb();
@@ -118,7 +244,9 @@ export async function findActiveRedirect(requestPath: string) {
   return row ?? null;
 }
 
-export async function resolvePublishedContent(pathSegments: string[]): Promise<PublishedContent | null> {
+export async function resolvePublishedContent(
+  pathSegments: string[],
+): Promise<PublishedContent | null> {
   const path = normalizePath(pathSegments.join("/"));
   if (!path) return null;
 
