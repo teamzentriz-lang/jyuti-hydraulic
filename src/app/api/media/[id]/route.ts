@@ -6,6 +6,7 @@ import { media, mediaBlobs } from "@/db/schema";
 import { ensureSingletons } from "@/lib/cms/queries";
 import { localLegacyFallbackUrl, resolveMediaApiDelivery } from "@/lib/media-url";
 import { storageService } from "@/lib/storage";
+import { findMigratedObject } from "@/lib/storage/migrated-object";
 
 export const runtime = "nodejs";
 
@@ -61,7 +62,8 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       },
     });
   } catch {
-    // Local / missing-object fallback only — never used for storage_driver=r2.
+    const migrated = await findMigratedObject(file.storageKey, file.mimeType);
+    if (migrated) return NextResponse.redirect(migrated);
     const legacy = localLegacyFallbackUrl(file.legacyUrl);
     if (legacy) return NextResponse.redirect(legacy);
     return new NextResponse("Not found", { status: 404 });
