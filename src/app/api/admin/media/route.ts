@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { desc, ilike, or } from "drizzle-orm";
+import { desc, ilike, or, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { CmsError } from "@/db/errors";
@@ -18,22 +18,46 @@ export async function GET(request: Request) {
   if (!user) return NextResponse.json({ error: "Sign in again." }, { status: 401 });
   if (!hasPermission(user, "media.manage")) return NextResponse.json({ error: "You do not have access to media." }, { status: 403 });
 
-  const q = new URL(request.url).searchParams.get("q")?.trim().replace(/[%_]/g, "") ?? "";
+  const params = new URL(request.url).searchParams;
+  const q = params.get("q")?.trim().replace(/[%_]/g, "") ?? "";
+  const limitRaw = Number(params.get("limit") ?? "100");
+  const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(limitRaw, 1), 200) : 100;
   const db = getDb();
   const rows = await db
     .select({
       id: media.id,
       url: media.url,
       filename: media.filename,
+      originalName: media.originalName,
       alt: media.alt,
       mimeType: media.mimeType,
+      storageDriver: media.storageDriver,
     })
     .from(media)
-    .where(q ? or(ilike(media.filename, `%${q}%`), ilike(media.alt, `%${q}%`)) : undefined)
-    .orderBy(desc(media.createdAt))
-    .limit(40);
+    .where(
+      q
+        ? or(
+            ilike(media.filename, `%${q}%`),
+            ilike(media.alt, `%${q}%`),
+            ilike(media.originalName, `%${q}%`),
+          )
+        : undefined,
+    )
+    // Prefer R2-backed rows in the picker so missing local placeholders are not first.
+    .orderBy(sql`case when ${media.storageDriver} = 'r2' then 0 else 1 end`, desc(media.createdAt))
+    .limit(limit);
 
-  return NextResponse.json({ items: rows });
+  return NextResponse.json({
+    items: rows.map((row) => ({
+      id: row.id,
+      url: row.url,
+      filename: row.filename,
+      originalName: row.originalName,
+      alt: row.alt,
+      mimeType: row.mimeType,
+      storageDriver: row.storageDriver,
+    })),
+  });
 }
 
 export async function POST(request: Request) {

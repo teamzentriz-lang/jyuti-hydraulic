@@ -257,12 +257,17 @@ export async function listRecords(
     ? await crmScopeCondition(resource, table, input.user)
     : undefined;
   const where = search && scope ? and(search, scope) : (search ?? scope);
+  // Media library: show R2-backed files before incomplete local placeholders.
+  const mediaAvailabilityOrder =
+    resource === "media" && columns.storageDriver
+      ? sql`case when ${columns.storageDriver} = 'r2' then 0 else 1 end`
+      : undefined;
   const [rows, countRows] = await Promise.all([
     db
       .select()
       .from(table)
       .where(where)
-      .orderBy(order)
+      .orderBy(...(mediaAvailabilityOrder ? [mediaAvailabilityOrder, order] : [order]))
       .limit(pageSize)
       .offset((page - 1) * pageSize),
     db

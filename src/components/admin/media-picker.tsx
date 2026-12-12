@@ -53,7 +53,7 @@ export function MediaPicker({
   useEffect(() => {
     if (!open) return;
     const handle = window.setTimeout(() => {
-      void fetch(`/api/admin/media/?q=${encodeURIComponent(query)}`)
+      void fetch(`/api/admin/media/?q=${encodeURIComponent(query)}&limit=120`)
         .then(async (response) => {
           const data = (await response.json()) as { items?: MediaItem[]; error?: string };
           if (!response.ok) throw new Error(data.error || "Could not load media.");
@@ -288,8 +288,15 @@ export function MediaPicker({
               ))}
             </ul>
             {!results.length ? (
-              <p className={`${helpClass} px-4 pb-4`}>No files yet. Upload an image, video (MP4, WebM, MOV), or PDF.</p>
-            ) : null}
+              <p className={`${helpClass} px-4 pb-4`}>
+                No matching files. Try another search, or upload an image, video (MP4, WebM, MOV), or PDF.
+                Cloudflare R2 and local files both appear here.
+              </p>
+            ) : (
+              <p className={`${helpClass} px-4 pb-4`}>
+                Showing {results.length} file{results.length === 1 ? "" : "s"}. Search by filename to find older imports.
+              </p>
+            )}
           </div>
         </div>
       ) : null}

@@ -121,6 +121,19 @@ async function loadAvailableMedia(ids: string[]) {
     .from(media)
     .where(inArray(media.id, ids));
   for (const row of rows) {
+    // R2-backed rows are always selectable in CMS / site chrome when metadata exists.
+    // Do not require a live object HEAD here — delivery uses url or /api/media/{id}.
+    if (row.storageDriver === "r2") {
+      available.set(row.id, {
+        id: row.id,
+        url: row.url,
+        filename: row.filename,
+        legacyUrl: row.legacyUrl,
+        alt: row.alt,
+        mimeType: row.mimeType,
+      });
+      continue;
+    }
     const remote =
       /^https?:\/\//i.test(row.url) ||
       Boolean(row.legacyUrl && /^https?:\/\//i.test(row.legacyUrl));
