@@ -4,7 +4,6 @@ import { mediaDeliveryUrl } from "@/lib/media-url";
 import { publicPath } from "@/lib/paths";
 import { getHome } from "@/lib/cms/queries";
 import { defaultClients } from "@/lib/brand";
-import { removeLegacyBlogEmbed } from "@/lib/cms/product-article";
 
 export async function CategoryListing({ content }: { content: PublishedContent }) {
   const home = await getHome();
@@ -21,7 +20,7 @@ export async function CategoryListing({ content }: { content: PublishedContent }
       imageUrl: item.image
         ? mediaDeliveryUrl(item.image)
         : (item.fallbackImageUrl ?? null),
-      imageAlt: item.image?.alt || item.fallbackImageAlt || item.title,
+      imageAlt: item.image ? item.image.alt || item.title : item.fallbackImageAlt || item.title,
       cta: "View Products",
       chip: "all",
       scope: "group" as const,
@@ -39,11 +38,6 @@ export async function CategoryListing({ content }: { content: PublishedContent }
       scope: "item" as const,
     })) ?? [];
   const cards = [...childCards, ...productCards];
-  const categoryHeading = (() => {
-    const match = content.body?.match(/<h[1-3]\b[^>]*>([\s\S]*?)<\/h[1-3]>/i);
-    const text = match?.[1]?.replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim();
-    return text || content.title;
-  })();
   const chips = [
     { id: "all", label: "All Products", href: "/products/" },
     ...(content.filterCategories ?? [])
@@ -60,19 +54,18 @@ export async function CategoryListing({ content }: { content: PublishedContent }
       crumbs={[
         { href: "/", label: "Home" },
         { href: "/products/", label: "Products" },
-        { label: categoryHeading },
+        { label: content.title, preserveLabel: true },
       ]}
-      title={categoryHeading}
-      subtitle={content.subtitle || "ISO-9001:2015 Certified Company"}
+      title={content.title}
+      subtitle={content.subtitle ?? ""}
       summary={content.summary ?? ""}
-      body={removeLegacyBlogEmbed(content.body ?? "")}
+      body={content.body ?? ""}
       bannerImageUrl={content.image ? mediaDeliveryUrl(content.image) : undefined}
       chips={chips}
       cards={cards}
       activeChip={content.path}
       clientLogos={clientLogos}
       faqs={content.faqs ?? []}
-      contentBeforeCards
     />
   );
 }

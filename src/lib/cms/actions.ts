@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "crypto";
-import { eq, getTableColumns, sql, type AnyColumn } from "drizzle-orm";
+import { and, eq, getTableColumns, lte, sql, type AnyColumn } from "drizzle-orm";
 import type { AnyPgTable } from "drizzle-orm/pg-core";
 import { revalidatePath } from "next/cache";
 import { revalidatePublicSite } from "@/lib/cms/revalidate-public";
@@ -58,12 +58,10 @@ import {
 } from "@/lib/authorization";
 import { getRecord, tables } from "@/lib/cms/queries";
 import {
-  saveContentFaqs,
   saveProductCategoryAssignments,
   saveProductPayload,
   savePageSections,
   loadProductPayload,
-  type FaqPayload,
   type PageSectionPayload,
 } from "@/lib/cms/entity-data";
 import { readProductPayloadFromForm } from "@/lib/cms/parse-product-payload";
@@ -230,6 +228,12 @@ export async function saveResourceAction(
     if (mode === "location") row.path = `city/${data.slug}`;
     if (mode === "export") row.path = `exports/${data.slug}`;
     if (typeof row.email === "string") row.email = row.email.toLowerCase();
+    // NOT NULL text columns must never be written as SQL NULL (Postgres 23502).
+    if (resource === "posts") {
+      if (row.author == null) row.author = "";
+      if (row.excerpt == null) row.excerpt = "";
+      if (row.body == null) row.body = "";
+    }
     if ("publishedAt" in row) {
       row.publishedAt = row.publishedAt
         ? new Date(String(row.publishedAt))
@@ -423,16 +427,8 @@ export async function saveResourceAction(
         }
       }
 
-      if (resource === "product-categories") {
-        const faqsRaw = String(formData.get("_faqs") ?? "");
-        let faqs: FaqPayload[] = [];
-        try {
-          faqs = faqsRaw ? (JSON.parse(faqsRaw) as FaqPayload[]) : [];
-        } catch {
-          throw new CmsError("Could not read category FAQs.");
-        }
-        await saveContentFaqs(tx, "category", id, faqs);
-      }
+      // Category FAQs are hidden for now. Skip save so existing DB rows are
+      // not wiped when a category is edited without the FAQ editor.
 
       if (resource === "pages") {
         const sectionsRaw = String(formData.get("_sections") ?? "");
@@ -1257,10 +1253,10 @@ export async function saveSiteLabelsAction(
       entityId: "default",
     });
     revalidatePublicSite();
-    redirect("/admin/site-labels/?saved=1");
   } catch (error) {
     return { error: toCmsMessage(error) };
   }
+  redirect("/admin/site-labels/?saved=1");
 }
 
 export async function saveHomeAction(
@@ -1413,7 +1409,9 @@ export async function loginAction(
     ) {
       return { error: "Those details do not match an account." };
     }
-    await db.delete(sessions).where(eq(sessions.userId, user.id));
+    await db.delete(sessions).where(
+      and(eq(sessions.userId, user.id), lte(sessions.expiresAt, new Date())),
+    );
     await db
       .update(users)
       .set({ lastLoginAt: new Date(), updatedAt: new Date() })

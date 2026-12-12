@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { FaqsEditor } from "@/components/admin/advanced-editors";
 import { RelationManyField, SpecsEditor } from "@/components/admin/editors";
 import { MediaPicker } from "@/components/admin/media-picker";
 import { RichTextEditor } from "@/components/admin/rich-text-editor";
@@ -11,7 +10,6 @@ import type { MediaItem } from "@/lib/cms/queries";
 import type { FieldDef, ResourceKey } from "@/lib/cms/resources";
 import { normalizeSlug, publicPath, siteOrigin } from "@/lib/paths";
 import type { SpecRow } from "@/db/schema";
-import type { FaqPayload } from "@/lib/cms/entity-data";
 import { FormDraftGuard } from "@/components/admin/form-draft-guard";
 import { normalizeLocationBody, normalizeSeoDescription, removeLegacyBlogEmbed } from "@/lib/cms/product-article";
 
@@ -33,6 +31,14 @@ function toLocalInput(value: unknown) {
 
 function DateTimeField({ name, defaultIso }: { name: string; defaultIso: string }) {
   const [iso, setIso] = useState(defaultIso);
+  // Local timezone formatting differs between Vercel (UTC) and the browser.
+  // Keep the first paint empty on both sides, then fill after mount.
+  const [localValue, setLocalValue] = useState("");
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    setLocalValue(toLocalInput(iso));
+    setReady(true);
+  }, [iso]);
   useEffect(() => {
     const restore = (event: Event) => {
       const values = (event as CustomEvent<Record<string, string[]>>).detail;
@@ -46,7 +52,7 @@ function DateTimeField({ name, defaultIso }: { name: string; defaultIso: string 
       <input
         className={inputClass}
         type="datetime-local"
-        value={toLocalInput(iso)}
+        value={ready ? localValue : ""}
         onChange={(event) => setIso(event.target.value ? new Date(event.target.value).toISOString() : "")}
       />
       <input type="hidden" name={name} value={iso} />
@@ -80,6 +86,9 @@ export function ResourceForm({
   const [title, setTitle] = useState(asText(initial.title));
   const [slug, setSlug] = useState(asText(initial.slug));
   const [path, setPath] = useState(asText(initial.path));
+  const [seoTitle, setSeoTitle] = useState(asText(initial.seoTitle));
+  const [seoDescription, setSeoDescription] = useState(asText(initial.seoDescription));
+  const inheritsSocialMeta = ["exports", "locations", "posts", "product-categories"].includes(resource);
   const protectDraft = new Set<ResourceKey>([
     "posts",
     "product-categories",
@@ -116,7 +125,11 @@ export function ResourceForm({
   }
 
   return (
-    <form ref={formRef} action={action} className="space-y-6">
+    <form ref={formRef} action={action} className="space-y-6" onChange={inheritsSocialMeta ? (event) => {
+      const field = event.target;
+      if (field instanceof HTMLInputElement && field.name === "seoTitle") setSeoTitle(field.value);
+      if (field instanceof HTMLTextAreaElement && field.name === "seoDescription") setSeoDescription(field.value);
+    } : undefined}>
       <input type="hidden" name="resource" value={resource} />
       <input type="hidden" name="id" value={id ?? ""} />
       {protectDraft ? (
@@ -126,9 +139,21 @@ export function ResourceForm({
           serverUpdatedAt={asText(initial.updatedAt) || null}
           pending={pending}
           onRestore={(draft) => {
+            if (draft.seoTitle?.[0] !== undefined) setSeoTitle(draft.seoTitle[0]);
+            if (draft.seoDescription?.[0] !== undefined) setSeoDescription(draft.seoDescription[0]);
             if (draft.title?.[0] !== undefined) setTitle(draft.title[0]);
             if (draft.slug?.[0] !== undefined) setSlug(draft.slug[0]);
             if (draft.path?.[0] !== undefined) setPath(draft.path[0]);
+            if (inheritsSocialMeta) {
+              const draftTitle = draft.seoTitle?.[0]?.trim() || asText(initial.seoTitle).trim() || draft.title?.[0] || asText(initial.title);
+              const draftDescription = normalizeSeoDescription(draft.seoDescription?.[0] || asText(initial.seoDescription));
+              for (const [name, fallback] of [["ogTitle", draftTitle], ["ogDescription", draftDescription]] as const) {
+                const control = formRef.current?.elements.namedItem(name);
+                if ((control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) && !control.value.trim()) {
+                  control.value = fallback;
+                }
+              }
+            }
           }}
         />
       ) : null}
@@ -143,33 +168,38 @@ export function ResourceForm({
         <section key={group.name} className="rounded-lg border border-line bg-white p-4 shadow-sm">
           <h2 className="mb-4 text-sm font-semibold uppercase tracking-[0.12em] text-muted">{group.name}</h2>
           <div className="grid gap-4 md:grid-cols-2">
-            {group.fields.map((field) => (
-              <label key={field.name} className={field.wide ? "md:col-span-2" : undefined}>
+            {group.fields.map((field) => {
+              // Labels must not wrap interactive controls (editor, media picker,
+              // specs). That nesting breaks clicks and can confuse hydration.
+              const FieldWrapper =
+                field.type === "richtext" ||
+                field.type === "media" ||
+                field.type === "mediaMany" ||
+                field.type === "specs" ||
+                field.type === "relationMany"
+                  ? "div"
+                  : "label";
+              return (
+              <FieldWrapper key={field.name} className={field.wide ? "md:col-span-2" : undefined}>
                 <span className={labelClass}>
                   {field.label}
                   {field.required ? <span className="text-signal"> *</span> : null}
                 </span>
-                {renderField(field, { title, slug, path, initial, media, onTitle, setSlug, setPath, slugEdited, pathEdited })}
+                {inheritsSocialMeta && field.name === "ogTitle" ? (
+                  <input className={inputClass} name={field.name} defaultValue={asText(initial.ogTitle) || seoTitle.trim() || title} />
+                ) : inheritsSocialMeta && field.name === "ogDescription" ? (
+                  <textarea className={inputClass} name={field.name} rows={4} defaultValue={asText(initial.ogDescription) || normalizeSeoDescription(seoDescription)} />
+                ) : renderField(field, { resource, title, slug, path, initial, media, onTitle, setSlug, setPath, slugEdited, pathEdited })}
+                {inheritsSocialMeta && (field.name === "ogTitle" || field.name === "ogDescription") ? (
+                  <span className={helpClass}>Defaults to the meta {field.name === "ogTitle" ? "title" : "description"}. You can edit this value.</span>
+                ) : null}
                 {field.help ? <span className={helpClass}>{field.help}</span> : null}
-              </label>
-            ))}
+              </FieldWrapper>
+              );
+            })}
           </div>
         </section>
       ))}
-      {resource === "product-categories" ? (
-        <section className="rounded-lg border border-line bg-white p-4 shadow-sm">
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-[0.12em] text-muted">Frequently Asked Questions</h2>
-          <p className="mb-4 text-sm text-muted">These FAQs appear at the bottom of this category page. Reorder them with Up and Down.</p>
-          <FaqsEditor
-            name="_faqs"
-            initial={
-              Array.isArray(initial.categoryFaqs)
-                ? (initial.categoryFaqs as FaqPayload[])
-                : []
-            }
-          />
-        </section>
-      ) : null}
       {canEdit ? <div className="flex flex-wrap items-center gap-4">
         <button className={primaryButtonClass} type="submit" disabled={pending}>
           {pending ? "Saving…" : "Save"}
@@ -200,6 +230,7 @@ function DeleteControl() {
 function renderField(
   field: FieldDef,
   state: {
+    resource: ResourceKey;
     title: string;
     slug: string;
     path: string;
@@ -244,12 +275,17 @@ function renderField(
     );
   }
   if (field.type === "textarea") {
-    const value = field.name === "seoDescription" ? normalizeSeoDescription(asText(state.initial[field.name])) : asText(state.initial[field.name]);
+    const value = state.resource !== "product-categories" && field.name === "seoDescription" ? normalizeSeoDescription(asText(state.initial[field.name])) : asText(state.initial[field.name]);
     return <textarea className={inputClass} name={field.name} rows={4} defaultValue={value} required={field.required} />;
   }
   if (field.type === "richtext") {
     const raw = asText(state.initial[field.name]);
-    const value = field.name === "body" && state.initial.locationName ? normalizeLocationBody(raw, asText(state.initial.locationName)) : removeLegacyBlogEmbed(raw);
+    const placeName =
+      asText(state.initial.locationName) || asText(state.initial.country);
+    const value =
+      field.name === "body" && placeName
+        ? normalizeLocationBody(raw, placeName)
+        : removeLegacyBlogEmbed(raw);
     return <RichTextEditor name={field.name} defaultValue={value} media={state.media} />;
   }
   if (field.type === "select") {

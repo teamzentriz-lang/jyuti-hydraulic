@@ -1,3 +1,4 @@
+import { CategorySocialMeta } from "@/components/site/category-social-meta";
 import Link from "next/link";
 import { AboutView } from "@/components/site/about-view";
 import { CategoryListing } from "@/components/site/category-listing";
@@ -11,6 +12,7 @@ import { ProductCard } from "@/components/site/product-card";
 import { RichTextHtml } from "@/components/site/rich-text-html";
 import { cleanPublicTitle } from "@/lib/cms/clean-copy";
 import type { PublishedContent } from "@/lib/cms/published-content";
+import { decodeHtmlEntities, decodeOptionalHtml } from "@/lib/html-entities";
 import { mediaDeliveryUrl } from "@/lib/media-url";
 import { publicPath, siteOrigin } from "@/lib/paths";
 import type { MediaItem } from "@/lib/cms/queries";
@@ -30,20 +32,22 @@ export function ContentView({
   cataloguePdfUrl = null,
   catalogues = [],
   inquirySubject = "",
+  inquiryProductId,
 }: {
   content: PublishedContent;
   cataloguePdfUrl?: string | null;
   catalogues?: CatalogueCard[];
   inquirySubject?: string;
+  inquiryProductId?: string;
 }) {
   if (content.kind === "product") return <ProductDetail content={content} />;
-  if (content.kind === "category") return <CategoryListing content={content} />;
+  if (content.kind === "category") return <><CategorySocialMeta type={content.liveSocialMeta?.["og:type"]} /><CategoryListing content={content} /></>;
   if (
     content.kind === "post" ||
     content.kind === "location" ||
     content.kind === "export"
   ) {
-    return <StoryView content={content} />;
+    return <>{content.kind === "export" && <CategorySocialMeta type={content.liveSocialMeta?.["og:type"]} />}<StoryView content={content} /></>;
   }
   if (
     content.kind === "page" &&
@@ -53,7 +57,7 @@ export function ContentView({
   }
   if (content.kind === "page" && content.path === "contact") {
     return (
-      <ContactSection subject={inquirySubject} pagePath={`/${content.path}/`} />
+      <ContactSection productId={inquiryProductId} subject={inquirySubject} pagePath={`/${content.path}/`} />
     );
   }
 
@@ -516,15 +520,19 @@ export function ContentView({
 
 function absoluteUrl(url: string) {
   if (/^https?:\/\//i.test(url)) return url;
-  return `${siteOrigin()}${url.startsWith("/") ? url : `/${url}`}`;
+  const origin = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : siteOrigin();
+  return new URL(url, origin).href;
 }
 
 export function contentMetadata(
   content: PublishedContent,
   companyName: string,
 ) {
-  const title = content.seoTitle || content.title;
-  const description = content.seoDescription || content.summary || undefined;
+  const title = decodeHtmlEntities(content.seoTitle || content.title);
+  const description =
+    decodeOptionalHtml(content.seoDescription) ||
+    decodeOptionalHtml(content.summary) ||
+    undefined;
   const defaultUrl = `${siteOrigin()}${publicPath(content.path)}`;
   const url = content.canonicalUrl?.trim() || defaultUrl;
   const visual =
@@ -534,37 +542,52 @@ export function contentMetadata(
     content.cover ??
     content.hero ??
     null;
-  const image = visual ? absoluteUrl(mediaDeliveryUrl(visual)) : undefined;
+  const live = content.liveSocialMeta;
+  const image = live && !content.ogImage ? live["og:image"] : visual ? absoluteUrl(mediaDeliveryUrl(visual)) : undefined;
   const twitterImage = content.twitterImage
     ? absoluteUrl(mediaDeliveryUrl(content.twitterImage))
-    : image;
+    : live ? live["twitter:image"] || (content.ogImage ? image : undefined) : image;
   const keywords = content.focusKeyword
     ?.split(",")
     .map((keyword) => keyword.trim())
     .filter(Boolean);
+  const ogTitle = decodeOptionalHtml(content.ogTitle) || title;
+  const ogDescription =
+    decodeOptionalHtml(content.ogDescription) || description;
+  const twitterTitle =
+    decodeOptionalHtml(content.twitterTitle) || ogTitle;
+  const twitterDescription =
+    decodeOptionalHtml(content.twitterDescription) || ogDescription;
   return {
-    title,
+    // Absolute titles keep live WordPress SEO strings intact (no " · Brand").
+    title: { absolute: title },
     description,
-    keywords: keywords?.length ? keywords : [companyName, content.title],
+    keywords: keywords?.length ? keywords : content.liveSocialMeta ? undefined : [companyName, content.title],
     alternates: { canonical: url },
     authors: [{ name: companyName, url: siteOrigin() }],
-    robots: {
+    robots: content.liveSocialMeta ? [
+      content.robotsIndex === false ? "noindex" : "index",
+      content.robotsFollow === false ? "nofollow" : "follow",
+      content.liveSocialMeta.robots,
+    ].filter(Boolean).join(", ") : {
       index: content.robotsIndex ?? true,
       follow: content.robotsFollow ?? true,
     },
     openGraph: {
-      type: "website" as const,
-      title: content.ogTitle || title,
-      description: content.ogDescription || description,
-      siteName: companyName,
+      // Next.js Metadata only accepts its OG union (website/article/…).
+      // "product" throws at runtime and blanks the whole product page.
+      ...(live ? {} : { type: content.kind === "post" ? ("article" as const) : ("website" as const) }),
+      title: ogTitle,
+      description: ogDescription,
+      siteName: live?.["og:site_name"] || companyName,
+      locale: live?.["og:locale"],
       url,
       images: image ? [{ url: image }] : undefined,
     },
     twitter: {
-      card: twitterImage ? "summary_large_image" : "summary",
-      title: content.twitterTitle || content.ogTitle || title,
-      description:
-        content.twitterDescription || content.ogDescription || description,
+      card: twitterImage || live?.["twitter:card"] === "summary_large_image" ? "summary_large_image" : "summary",
+      title: twitterTitle,
+      description: twitterDescription,
       images: twitterImage ? [twitterImage] : undefined,
     },
   };

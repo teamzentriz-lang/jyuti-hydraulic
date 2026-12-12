@@ -72,6 +72,7 @@ import {
   resources,
 } from "@/lib/cms/resources";
 import { linkedArticlePaths } from "@/lib/cms/product-article";
+import { cleanCategoryEditorBody } from "@/lib/cms/legacy-product-listing";
 
 export const tables = {
   pages,
@@ -308,18 +309,11 @@ export async function getRecord(
     // overview. Surface those links in the manager so existing relationships
     // can be saved or deleted explicitly.
     if (!productPayload.relatedPosts.length) {
-      const legacyHtml = [record.overview, record.body, record.richContent]
-        .filter((value): value is string => typeof value === "string")
-        .join("\n");
-      const legacyPaths = linkedArticlePaths(legacyHtml);
-      if (legacyPaths.length) {
-        const legacyPosts = await publishedPostsByPaths(legacyPaths, 50);
-        productPayload.relatedPosts = legacyPosts.map((post, sortOrder) => ({
-          postId: post.id,
-          sortOrder,
-        }));
-        record.productPayload = productPayload;
-      }
+      const legacyPosts = await legacyProductPosts(record.overview, record.body, record.richContent);
+      productPayload.relatedPosts = legacyPosts.map((post, sortOrder) => ({
+        postId: post.id,
+        sortOrder,
+      }));
     }
     record.galleryMediaIds = (
       record.productPayload as { galleryMediaIds: string[] }
@@ -332,6 +326,7 @@ export async function getRecord(
   }
 
   if (resource === "product-categories") {
+    if (typeof record.body === "string") record.body = cleanCategoryEditorBody(record.body);
     record.categoryFaqs = await loadContentFaqs("category", id);
   }
 
@@ -497,7 +492,12 @@ export async function relationOptions(
 export async function blogPostOptions() {
   const db = getDb();
   const rows = await db
-    .select({ id: posts.id, title: posts.title, path: posts.path, status: posts.status })
+    .select({
+      id: posts.id,
+      title: posts.title,
+      path: posts.path,
+      status: posts.status,
+    })
     .from(posts)
     .orderBy(asc(posts.title))
     .limit(2000);
@@ -660,12 +660,7 @@ export type FeaturedProductCard = {
   imageAlt: string;
 };
 
-export async function publishedPosts(
-  limit = 6,
-  wpImportedOnly = false,
-  query = "",
-) {
-  const db = getDb();
+function publishedPostConditions(wpImportedOnly = false, query = "") {
   const conditions = [eq(posts.status, "published")];
   if (wpImportedOnly) conditions.push(isNotNull(posts.legacyId));
   const search = query.trim();
@@ -677,6 +672,30 @@ export async function publishedPosts(
     );
     if (match) conditions.push(match);
   }
+  return conditions;
+}
+
+export async function countPublishedPosts(
+  wpImportedOnly = false,
+  query = "",
+) {
+  const db = getDb();
+  const conditions = publishedPostConditions(wpImportedOnly, query);
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(posts)
+    .where(and(...conditions));
+  return row?.count ?? 0;
+}
+
+export async function publishedPosts(
+  limit = 6,
+  wpImportedOnly = false,
+  query = "",
+  offset = 0,
+) {
+  const db = getDb();
+  const conditions = publishedPostConditions(wpImportedOnly, query);
   const rows = await db
     .select({
       id: posts.id,
@@ -689,21 +708,35 @@ export async function publishedPosts(
       featured: posts.featured,
       coverMediaId: posts.coverMediaId,
       coverAlt: media.alt,
+      coverMediaUrl: media.url,
+      coverLegacyUrl: media.legacyUrl,
     })
     .from(posts)
     .leftJoin(media, eq(posts.coverMediaId, media.id))
     .where(and(...conditions))
     .orderBy(desc(posts.publishedAt))
-    .limit(limit);
+    .limit(limit)
+    .offset(Math.max(0, offset));
   return rows.map((row) => ({
     ...row,
-    coverUrl: row.coverMediaId ? `/api/media/${row.coverMediaId}` : null,
+    coverUrl:
+      row.coverMediaId && row.coverMediaUrl
+        ? mediaDeliveryUrl({
+            id: row.coverMediaId,
+            url: row.coverMediaUrl,
+            legacyUrl: row.coverLegacyUrl,
+          })
+        : null,
   }));
 }
 
 /** Fetch selected published posts in the same order as their supplied paths. */
 export async function publishedPostsByPaths(paths: string[], limit = 3) {
-  const unique = [...new Set(paths.map((path) => path.replace(/^\/+|\/+$/g, "")).filter(Boolean))].slice(0, limit);
+  const unique = [
+    ...new Set(
+      paths.map((path) => path.replace(/^\/+|\/+$/g, "")).filter(Boolean),
+    ),
+  ].slice(0, limit);
   if (!unique.length) return [];
   const db = getDb();
   const rows = await db
@@ -718,15 +751,48 @@ export async function publishedPostsByPaths(paths: string[], limit = 3) {
       featured: posts.featured,
       coverMediaId: posts.coverMediaId,
       coverAlt: media.alt,
+      coverMediaUrl: media.url,
+      coverLegacyUrl: media.legacyUrl,
     })
     .from(posts)
     .leftJoin(media, eq(posts.coverMediaId, media.id))
     .where(and(eq(posts.status, "published"), inArray(posts.path, unique)));
-  const byPath = new Map(rows.map((row) => [row.path.replace(/^\/+|\/+$/g, ""), row]));
+  const byPath = new Map(
+    rows.map((row) => [row.path.replace(/^\/+|\/+$/g, ""), row]),
+  );
   return unique.flatMap((path) => {
     const row = byPath.get(path);
-    return row ? [{ ...row, coverUrl: row.coverMediaId ? `/api/media/${row.coverMediaId}` : null }] : [];
+    return row
+      ? [
+          {
+            ...row,
+            coverUrl:
+              row.coverMediaId && row.coverMediaUrl
+                ? mediaDeliveryUrl({
+                    id: row.coverMediaId,
+                    url: row.coverMediaUrl,
+                    legacyUrl: row.coverLegacyUrl,
+                  })
+                : null,
+          },
+        ]
+      : [];
   });
+}
+
+async function legacyProductPosts(overview: unknown, body: unknown, details: unknown) {
+  const html = [overview, body, details]
+    .filter((value): value is string => typeof value === "string")
+    .join("\n");
+  return publishedPostsByPaths(linkedArticlePaths(html), 50);
+}
+
+export async function productInsightPosts(
+  ids: string[], overview?: string, body?: string, details?: string,
+) {
+  if (ids.length) return publishedPostsByIds(ids, ids.length);
+  const legacy = await legacyProductPosts(overview, body, details);
+  return legacy.length ? legacy : publishedPosts(3);
 }
 
 /** Fetch selected published posts in the order chosen for a product. */
@@ -746,6 +812,8 @@ export async function publishedPostsByIds(ids: string[], limit = 3) {
       featured: posts.featured,
       coverMediaId: posts.coverMediaId,
       coverAlt: media.alt,
+      coverMediaUrl: media.url,
+      coverLegacyUrl: media.legacyUrl,
     })
     .from(posts)
     .leftJoin(media, eq(posts.coverMediaId, media.id))
@@ -754,7 +822,19 @@ export async function publishedPostsByIds(ids: string[], limit = 3) {
   return unique.flatMap((id) => {
     const row = byId.get(id);
     return row
-      ? [{ ...row, coverUrl: row.coverMediaId ? `/api/media/${row.coverMediaId}` : null }]
+      ? [
+          {
+            ...row,
+            coverUrl:
+              row.coverMediaId && row.coverMediaUrl
+                ? mediaDeliveryUrl({
+                    id: row.coverMediaId,
+                    url: row.coverMediaUrl,
+                    legacyUrl: row.coverLegacyUrl,
+                  })
+                : null,
+          },
+        ]
       : [];
   });
 }
@@ -967,6 +1047,8 @@ export async function homeCategoryShowcases(
         title: products.title,
         path: products.path,
         summary: products.summary,
+        featuredImageId: products.featuredImageId,
+        thumbnailId: products.thumbnailId,
       })
       .from(products)
       .where(
@@ -1000,7 +1082,11 @@ export async function homeCategoryShowcases(
     for (const row of images) {
       if (!imageByProduct.has(row.productId)) {
         imageByProduct.set(row.productId, {
-          url: mediaDeliveryUrl({ id: row.mediaId, url: row.url, legacyUrl: row.legacyUrl }),
+          url: mediaDeliveryUrl({
+            id: row.mediaId,
+            url: row.url,
+            legacyUrl: row.legacyUrl,
+          }),
           alt: row.alt ?? "",
         });
       }
@@ -1010,9 +1096,12 @@ export async function homeCategoryShowcases(
       ...category,
       products: productRows.map((row) => {
         const image = imageByProduct.get(row.id);
+        const directImageId = row.thumbnailId || row.featuredImageId;
         return {
           ...row,
-          imageUrl: image?.url ?? null,
+          imageUrl:
+            image?.url ??
+            (directImageId ? `/api/media/${directImageId}` : null),
           imageAlt: image?.alt || row.title,
         };
       }),
@@ -1073,6 +1162,8 @@ export async function migratedCategoryShowcases(
         title: products.title,
         path: products.path,
         summary: products.summary,
+        featuredImageId: products.featuredImageId,
+        thumbnailId: products.thumbnailId,
       })
       .from(products)
       .where(
@@ -1117,9 +1208,12 @@ export async function migratedCategoryShowcases(
       ...category,
       products: productRows.map((row) => {
         const image = imageByProduct.get(row.id);
+        const directImageId = row.thumbnailId || row.featuredImageId;
         return {
           ...row,
-          imageUrl: image?.url ?? null,
+          imageUrl:
+            image?.url ??
+            (directImageId ? `/api/media/${directImageId}` : null),
           imageAlt: image?.alt || row.title,
         };
       }),
@@ -1138,6 +1232,8 @@ export async function featuredProductsForHome(productIds: string[]) {
       title: products.title,
       path: products.path,
       summary: products.summary,
+      featuredImageId: products.featuredImageId,
+      thumbnailId: products.thumbnailId,
     })
     .from(products)
     .where(and(inArray(products.id, ordered), isNotNull(products.legacyId)));
@@ -1170,10 +1266,12 @@ export async function featuredProductsForHome(productIds: string[]) {
     const row = byId.get(id);
     if (!row) return [];
     const image = imageByProduct.get(id);
+    const directImageId = row.thumbnailId || row.featuredImageId;
     return [
       {
         ...row,
-        imageUrl: image?.url ?? null,
+        imageUrl:
+          image?.url ?? (directImageId ? `/api/media/${directImageId}` : null),
         imageAlt: image?.alt || row.title,
       },
     ];
@@ -1286,7 +1384,11 @@ export async function catalogueListing() {
   for (const row of productImageRows) {
     if (!productImageById.has(row.productId)) {
       productImageById.set(row.productId, {
-        url: mediaDeliveryUrl({ id: row.mediaId, url: row.url, legacyUrl: row.legacyUrl }),
+        url: mediaDeliveryUrl({
+          id: row.mediaId,
+          url: row.url,
+          legacyUrl: row.legacyUrl,
+        }),
         alt: row.alt ?? "",
       });
     }

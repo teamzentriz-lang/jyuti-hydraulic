@@ -25,6 +25,7 @@ export const siteLabelDefaults = {
   footerContactTitle: "Contact",
   footerNewsletterTitle: "Newsletter",
   productOverviewEyebrow: "Product overview",
+  productCertificationText: "ISO-9001:2015 Certified Company",
   productOverviewLabel: "Overview",
   productSpecificationsLabel: "Specifications",
   productFeaturesLabel: "Features",

@@ -13,7 +13,7 @@ import {
   RelatedProductsEditor,
   TechnicalTablesEditor,
 } from "@/components/admin/advanced-editors";
-import { MediaPicker } from "@/components/admin/media-picker";
+import { MediaPicker, ProductImageNameContext } from "@/components/admin/media-picker";
 import { RichTextEditor } from "@/components/admin/rich-text-editor";
 import { TabShell } from "@/components/admin/tab-shell";
 import {
@@ -173,6 +173,7 @@ export function ProductForm({
           </span>
         </p>
       ) : null}
+      <ProductImageNameContext.Provider value={title}>
       <TabShell
         stacked
         tabs={[
@@ -359,9 +360,10 @@ export function ProductForm({
                     )}
                   />
                   <span className={helpClass}>
-                    Add narrative product content here. Insert images only
-                    from the Media library, and manage blog posts from Blog
-                    posts—not inside this product description.
+                    Add narrative product content here. Specification tables
+                    belong in the Specifications editor below—not in this
+                    description. Manage images from Media and blog posts from
+                    Posts.
                   </span>
                 </div>
                 <div className="rounded-md border border-line p-4">
@@ -447,11 +449,19 @@ export function ProductForm({
                     </div>
                   </div>
                 </details>
-                <details className="rounded-md border border-line p-4">
+                <details
+                  open={specificationRows.length > 0}
+                  className="rounded-md border border-line p-4"
+                >
                   <summary className="cursor-pointer font-semibold text-navy">
                     Specifications (shown in the Specifications tab)
                   </summary>
                   <div className="mt-4">
+                    <p className={`${helpClass} mb-3`}>
+                      Edit product parameters here. They appear only in the
+                      Specifications tab on the website—not inside the overview
+                      description.
+                    </p>
                     <FullSpecsEditor
                       name="_specs"
                       initial={specificationRows}
@@ -537,8 +547,9 @@ export function ProductForm({
                     </div>
                     <div>
                       <span className={helpClass}>
-                        Add a document with type “Certificate” to enable the
-                        public View Certificates button and certificate icons.
+                        Attached files appear in the product’s Documents tab.
+                        Choose “Certificate” for certificates. Include “ISO 9001”
+                        or “CE” in the title to show the matching badge.
                       </span>
                       <DocumentsEditor
                         name="_documents"
@@ -959,6 +970,7 @@ export function ProductForm({
           </button>
         ) : null}
       </div>
+      </ProductImageNameContext.Provider>
     </form>
   );
 }

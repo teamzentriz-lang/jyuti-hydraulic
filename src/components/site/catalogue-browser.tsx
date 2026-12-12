@@ -40,7 +40,6 @@ export function CatalogueBrowser({
   bannerImageUrl,
   clientLogos = [],
   faqs = [],
-  contentBeforeCards = false,
 }: {
   title: string;
   subtitle?: string;
@@ -51,11 +50,10 @@ export function CatalogueBrowser({
   initialQuery?: string;
   initialChip?: string;
   activeChip?: string;
-  crumbs?: { href?: string; label: string }[];
+  crumbs?: { href?: string; label: string; preserveLabel?: boolean }[];
   bannerImageUrl?: string;
   clientLogos?: { name: string; logo: string }[];
   faqs?: { question: string; answer: string }[];
-  contentBeforeCards?: boolean;
 }) {
   const [query, setQuery] = useState(initialQuery);
   const [chip, setChip] = useState(initialChip);
@@ -89,7 +87,7 @@ export function CatalogueBrowser({
       <div className="catalogue-bottom-content__card">
         <div className="catalogue-bottom-content__header">
           <p className="eyebrow dark">Category Overview</p>
-          <h2 id="cat-desc-title">About {cleanPublicTitle(title)}</h2>
+          <h2 id="cat-desc-title">About {title}</h2>
         </div>
         {!bodyMarkup && summaryCopy ? (
           <div className="catalogue-bottom-content__summary">
@@ -119,17 +117,14 @@ export function CatalogueBrowser({
               <Breadcrumbs items={crumbs} />
             </div>
           ) : null}
-          <h1 className="catalogue-banner-title">{cleanPublicTitle(title)}</h1>
-          <p className="catalogue-banner-subtitle">
-            {subtitle || "ISO-9001:2015 Certified Company"}
-          </p>
+          <h1 className="catalogue-banner-title">{title}</h1>
+          {subtitle ? <p className="catalogue-banner-subtitle">{subtitle}</p> : null}
         </div>
       </section>
 
       {/* 2. Main product listing & filtering section */}
       <main className="catalogue-page">
         <div className="site-container catalogue-page__inner">
-          {contentBeforeCards ? contentSection : null}
           <div className="catalogue-controls">
             {chips.length ? (
               <div className="catalogue-chips" role="tablist" aria-label="Product groups">
@@ -186,12 +181,16 @@ export function CatalogueBrowser({
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={card.imageUrl || "/placeholders/product.svg"}
-                          alt={card.imageUrl ? card.imageAlt : ""}
+                          alt={card.imageAlt || card.title}
+                          loading="lazy"
+                          decoding="async"
                         />
                       </Link>
                       <div className="catalogue-card__body">
                         <h2>
-                          <Link href={publicPath(card.path)}>{cleanPublicTitle(card.title)}</Link>
+                          <Link href={publicPath(card.path)}>
+                            {card.scope === "item" ? card.title : cleanPublicTitle(card.title)}
+                          </Link>
                         </h2>
                         {excerpt ? <p>{excerpt}</p> : null}
                         <Link href={publicPath(card.path)} className="catalogue-card__cta">
@@ -210,8 +209,7 @@ export function CatalogueBrowser({
             </div>
           )}
 
-          {/* 3. Bottom content description card (moved below products as requested) */}
-          {!contentBeforeCards ? contentSection : null}
+          {contentSection}
         </div>
       </main>
       {clientLogos.length ? (

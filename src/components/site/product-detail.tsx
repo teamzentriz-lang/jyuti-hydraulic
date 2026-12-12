@@ -11,24 +11,18 @@ import {
   getHome,
   getSettings,
   getSiteLabels,
+  productInsightPosts,
 } from "@/lib/cms/queries";
 import type { PublishedContent } from "@/lib/cms/published-content";
 import { mediaDeliveryUrl } from "@/lib/media-url";
 import { publicPath, siteOrigin } from "@/lib/paths";
-import { removeLeadingSummaryHtml, readableProductArticle } from "@/lib/cms/product-article";
+import { normalizeProductEditorHtml, removeLeadingSummaryHtml, readableProductArticle } from "@/lib/cms/product-article";
+import { sanitizeRichText } from "@/lib/sanitize";
+import { withBrandDefaults } from "@/lib/brand";
 
 function withoutTables(html: string) {
   return html.replace(/<table\b[^>]*>[\s\S]*?<\/table>/gi, "");
 }
-
-type ProductInsight = {
-  id: string;
-  path: string;
-  title: string;
-  coverUrl: string | null;
-  publishedAt: Date | null;
-  excerpt: string;
-};
 
 function promoteLegacyHeadings(html: string) {
   return html.replace(
@@ -215,59 +209,47 @@ export async function ProductDetail({
 }: {
   content: PublishedContent;
 }) {
-  const [settings, home, labels] = await Promise.all([
+  const sourceOverviewHtml = content.detailBlocks?.find(
+    (block) => block.heading === "Overview",
+  )?.html;
+  const detailsHtml = content.detailBlocks?.find((block) => block.heading === "Details")?.html;
+  const [rawSettings, home, labels, posts] = await Promise.all([
     getSettings(),
     getHome(),
     getSiteLabels(),
+    productInsightPosts(content.relatedPostIds ?? [], sourceOverviewHtml, content.body, detailsHtml),
   ]);
+  const settings = withBrandDefaults(rawSettings);
   const image = content.gallery?.[0];
   const pills = (content.features ?? [])
     .map((item) => item.title.trim())
     .filter(Boolean)
     .slice(0, 4);
-  const sourceOverviewHtml = content.detailBlocks?.find(
-    (block) => block.heading === "Overview",
-  )?.html;
-  const legacyArticleHtml =
-    content.body ||
-    content.detailBlocks?.find((block) => block.heading === "Details")?.html ||
-    "";
+  const legacyArticleHtml = content.body || detailsHtml || "";
   // Overview is the editable product description. Do not merge the legacy
   // body back into it, otherwise an old imported article wins over a saved edit.
-  const combinedArticleHtml = sourceOverviewHtml?.trim()
-    ? sourceOverviewHtml
-    : legacyArticleHtml;
-  // Blog posts are managed separately from product content and are not shown
-  // inside product pages. This also prevents legacy imported blog cards from
-  // reappearing when an old product record has no explicit relations.
-  const posts: ProductInsight[] = [];
-  const cleanedArticleHtml = readableProductArticle(
-    promoteLegacyHeadings(
-      withoutTables(
-        combinedArticleHtml,
-      ),
-    ),
-  );
-  const title = cleanPublicTitle(content.title);
+  const cleanedArticleHtml = sourceOverviewHtml
+    ? sanitizeRichText(normalizeProductEditorHtml(sourceOverviewHtml))
+    : readableProductArticle(promoteLegacyHeadings(withoutTables(legacyArticleHtml)));
+  const title = content.title;
   const introductionLead = cleanPublicExcerpt(textOf(cleanedArticleHtml), 360);
   const summaryLead = content.summary
     ? cleanPublicExcerpt(content.summary, 360)
     : "";
   const lead = summaryLead || introductionLead;
-  const overviewHtml = removeLeadingSummaryHtml(
-    cleanedArticleHtml,
-    summaryLead,
-  );
+  const overviewHtml = sourceOverviewHtml
+    ? cleanedArticleHtml
+    : removeLeadingSummaryHtml(cleanedArticleHtml, summaryLead);
   const imageUrl = image ? absoluteUrl(mediaDeliveryUrl(image)) : undefined;
-  const galleryImages = (content.gallery ?? []).map((item, index) => ({
+  const galleryImages = (content.gallery ?? []).map((item) => ({
     id: item.id,
     src: mediaDeliveryUrl(item),
-    alt: item.alt || `${cleanPublicTitle(content.title)} image ${index + 1}`,
+    alt: item.alt || title,
   }));
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: cleanPublicTitle(content.title),
+    name: title,
     description: lead || undefined,
     image: imageUrl,
     url: `${siteOrigin()}${publicPath(content.path)}`,
@@ -298,10 +280,18 @@ export async function ProductDetail({
   const faqs = (content.faqs ?? []).filter(
     (item) => item.question.trim() || item.answer.trim(),
   );
-  const certificate = (content.documents ?? []).find(
-    (document) => document.documentType === "certificate" && document.url,
+  const documents = (content.documents ?? []).filter(
+    (doc): doc is typeof doc & { url: string } => Boolean(doc.url),
   );
-  const certificateHref = certificate?.url || "/certificates/";
+  const certificates = documents.filter((doc) => doc.documentType === "certificate");
+  const iso = certificates.find((doc) => /\bISO[\s-]*9001\b/i.test(doc.title));
+  const ce = certificates.find((doc) => /\bCE\b/i.test(doc.title));
+  const certificateHref =
+    certificates.length === 1
+      ? certificates[0].url
+      : certificates.length > 1
+        ? "#product-tab-downloads"
+        : "/certificates/";
   const youtubeHref =
     videoSections.length > 0
       ? "#product-tab-video"
@@ -328,7 +318,11 @@ export async function ProductDetail({
       label: labels.productOverviewLabel,
       icon: "overview",
       content: overviewHtml ? (
-        <ArticleBlocks html={overviewHtml} pageTitle={content.title} />
+        sourceOverviewHtml ? (
+          <section className="product-article__block">
+            <RichTextHtml html={overviewHtml} className="product-prose rich-text" />
+          </section>
+        ) : <ArticleBlocks html={overviewHtml} pageTitle={content.title} />
       ) : (
         comingSoon
       ),
@@ -410,29 +404,43 @@ export async function ProductDetail({
         </>
       ),
     },
-    {
-      visible: Boolean(content.features?.length),
-      id: "features",
-      label: labels.productFeaturesLabel,
-      icon: "features",
-      content: content.features?.length ? (
+    ...[
+      { id: "features", label: labels.productFeaturesLabel, items: content.features },
+      { id: "applications", label: "Applications", items: content.applications },
+      { id: "options", label: "Options", items: content.options },
+    ].map(({ id, label, items }) => ({
+      visible: Boolean(items?.length), id, label, icon: id,
+      content: (
         <ul className="product-feature-list">
-          {content.features.map((item, index) => (
-            <li key={`${item.title}-${index}`}>
-              {item.image ? (
+          {items?.map((item, index) => (
+            <li key={index}>
+              {item.image && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={mediaDeliveryUrl(item.image)} alt={item.title} />
-              ) : null}
+                <img src={mediaDeliveryUrl(item.image)} alt={item.image.alt || title} />
+              )}
               <div>
-                <h3>{item.title}</h3>
-                {item.description ? <p>{item.description}</p> : null}
+                {item.title && <h3>{item.title}</h3>}
+                {item.description && <p>{item.description}</p>}
               </div>
             </li>
           ))}
         </ul>
-      ) : (
-        comingSoon
       ),
+    })),
+    {
+      visible: documents.length > 0, id: "downloads", label: "Documents", icon: "downloads",
+      content: <ul className="product-feature-list">
+        {documents.map((doc, index) => (
+          <li key={index}>
+            <div>
+              <a className="article-link" href={doc.url} target="_blank" rel="noopener noreferrer">
+                {doc.title || "View document"}
+              </a>
+              {doc.description && <p>{doc.description}</p>}
+            </div>
+          </li>
+        ))}
+      </ul>,
     },
     {
       visible: videoSections.length > 0,
@@ -507,7 +515,9 @@ export async function ProductDetail({
     .filter((tab) => tab.visible)
     .map(({ id, label, icon, content }) => ({ id, label, icon, content }));
 
-  const enquireHref = `/contact/?product=${encodeURIComponent(title)}`;
+  const enquiryParams = new URLSearchParams({ product: title });
+  if (content.productId) enquiryParams.set("productId", content.productId);
+  const enquireHref = `/contact/?${enquiryParams.toString()}`;
 
   return (
     <main className="product-page">
@@ -531,15 +541,11 @@ export async function ProductDetail({
                     },
                   ]
                 : []),
-              { label: title },
+              { label: title, preserveLabel: true },
             ]}
           />
           <h1>{title}</h1>
-          <p>
-            {content.subtitle ||
-              settings.tagline ||
-              "ISO-9001:2015 Certified Company"}
-          </p>
+          {labels.productCertificationText && <p>{labels.productCertificationText}</p>}
         </div>
       </section>
 
@@ -608,42 +614,16 @@ export async function ProductDetail({
                 <YouTubeIcon />
               </a>
             ) : null}
-            <Link
-              className="resource-icon resource-icon--badge resource-icon--iso"
-              href={certificateHref}
-              {...(certificateHref.startsWith("http")
-                ? { target: "_blank", rel: "noopener noreferrer" }
-                : {})}
-              title="ISO 9001:2015 Certified Company"
-              aria-label="ISO 9001:2015 Certified Company"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/brand/iso-9001-certified.png"
-                alt="ISO 9001:2015 Certified Company"
-                width={48}
-                height={48}
-                className="resource-badge-img"
-              />
-            </Link>
-            <Link
-              className="resource-icon resource-icon--badge resource-icon--ce"
-              href={certificateHref}
-              {...(certificateHref.startsWith("http")
-                ? { target: "_blank", rel: "noopener noreferrer" }
-                : {})}
-              title="Quality CE Certificate"
-              aria-label="Quality CE Certificate"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/brand/quality-ce-certified.svg"
-                alt="Quality CE Certificate"
-                width={48}
-                height={48}
-                className="resource-badge-img"
-              />
-            </Link>
+            {[
+              { doc: iso, image: "/brand/iso-9001-certified.png", type: "iso", label: "ISO 9001:2015 Certified Company" },
+              { doc: ce, image: "/brand/quality-ce-certified.svg", type: "ce", label: "Quality CE Certificate" },
+            ].map(({ doc, image, type, label }) => (
+              <a key={type} className={`resource-icon resource-icon--badge resource-icon--${type}`}
+                href={doc?.url || "/certificates/"} title={doc?.title || label}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={image} alt={doc?.title || label} width={48} height={48} className="resource-badge-img" />
+              </a>
+            ))}
             <span className="resource-strip__divider" aria-hidden="true" />
             <a
               className="resource-icon resource-icon--email"
@@ -667,16 +647,9 @@ export async function ProductDetail({
             ) : null}
           </nav>
           <div className="product-summary__actions product-summary__actions--detailed">
-            <Link
-              href={certificateHref}
-              className="site-btn-outline"
-              {...(certificateHref.startsWith("http")
-                ? { target: "_blank", rel: "noopener noreferrer" }
-                : {})}
-            >
-              <Award className="h-4 w-4" aria-hidden="true" />
-              View Certificates
-            </Link>
+            <a href={certificateHref} className="site-btn-outline">
+              <Award className="h-4 w-4" aria-hidden="true" /> View Certificates
+            </a>
             {content.brochureUrl ? (
               <a
                 href={content.brochureUrl}
@@ -709,7 +682,7 @@ export async function ProductDetail({
             >
               <h2 id="product-quote-title">Get a Quote</h2>
               <p>Share your requirement and our team will contact you.</p>
-              <QuoteForm subject={title} pagePath={publicPath(content.path)} />
+              <QuoteForm productId={content.productId} subject={title} pagePath={publicPath(content.path)} />
             </aside>
           ) : null}
         </div>
@@ -873,7 +846,7 @@ export async function ProductDetail({
                           {cleanPublicTitle(post.title)}
                         </Link>
                       </h3>
-                      {post.excerpt ? <p>{post.excerpt}</p> : null}
+                      {post.excerpt ? <p>{cleanPublicExcerpt(post.excerpt, 180)}</p> : null}
                       <Link
                         className="article-link"
                         href={publicPath(post.path)}

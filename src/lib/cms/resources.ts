@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { CmsError } from "@/db/errors";
+import { normalizeLocationBody } from "@/lib/cms/product-article";
+import { cleanCategoryEditorBody } from "@/lib/cms/legacy-product-listing";
 
 const slug = z
   .string()
@@ -471,6 +473,16 @@ export const resources: Record<ResourceKey, ResourceConfig> = {
       },
       contentFields.seoTitle,
       contentFields.seoDescription,
+      contentFields.focusKeyword,
+      contentFields.canonicalUrl,
+      contentFields.ogTitle,
+      contentFields.ogDescription,
+      contentFields.ogImageId,
+      contentFields.twitterTitle,
+      contentFields.twitterDescription,
+      contentFields.twitterImageId,
+      contentFields.robotsIndex,
+      contentFields.robotsFollow,
       contentFields.status,
     ],
     schema: recordSchema({
@@ -478,6 +490,7 @@ export const resources: Record<ResourceKey, ResourceConfig> = {
       slug,
       path: pathValue,
       parentId: optionalUuid,
+      subtitle: z.string().trim().max(300),
       summary: z.string().trim().max(100_000),
       body: richText,
       imageId: optionalUuid,
@@ -485,6 +498,16 @@ export const resources: Record<ResourceKey, ResourceConfig> = {
       showInMenu: z.boolean(),
       seoTitle,
       seoDescription,
+      focusKeyword,
+      canonicalUrl,
+      ogTitle: optionalText(300),
+      ogDescription: optionalText(500),
+      ogImageId: optionalUuid,
+      twitterTitle: optionalText(300),
+      twitterDescription: optionalText(500),
+      twitterImageId: optionalUuid,
+      robotsIndex: z.boolean(),
+      robotsFollow: z.boolean(),
       status,
     }),
   },
@@ -687,21 +710,36 @@ export const resources: Record<ResourceKey, ResourceConfig> = {
         type: "richtext",
         wide: true,
         group: "Content",
+        help: "Text only. Product photos come from Related product — do not paste images into the body.",
       },
       contentFields.seoTitle,
       contentFields.seoDescription,
+      contentFields.focusKeyword,
+      contentFields.canonicalUrl,
+      contentFields.robotsIndex,
+      contentFields.robotsFollow,
+      contentFields.ogTitle,
+      contentFields.ogDescription,
+      contentFields.ogImageId,
       contentFields.status,
     ],
     schema: recordSchema({
       title: z.string().trim().min(1).max(300),
       slug,
       locationName: z.string().trim().min(1).max(200),
+      ogTitle: optionalText(300),
+      ogDescription: optionalText(500),
+      ogImageId: optionalUuid,
       region: z.string().trim().max(200),
       categoryId: optionalUuid,
       productId: optionalUuid,
       body: richText,
       seoTitle,
       seoDescription,
+      focusKeyword,
+      canonicalUrl,
+      robotsIndex: z.boolean(),
+      robotsFollow: z.boolean(),
       status,
     }),
   },
@@ -769,6 +807,7 @@ export const resources: Record<ResourceKey, ResourceConfig> = {
         type: "richtext",
         wide: true,
         group: "Content",
+        help: "Text only. Product photos come from Related product — do not paste images into the body.",
       },
       contentFields.seoTitle,
       contentFields.seoDescription,
@@ -916,7 +955,9 @@ export const resources: Record<ResourceKey, ResourceConfig> = {
         name: "coverMediaId",
         label: "Cover image",
         type: "media",
+        wide: true,
         group: "Content",
+        help: "Shown above the article. Keep product photos out of the body editor.",
       },
       {
         name: "excerpt",
@@ -934,6 +975,26 @@ export const resources: Record<ResourceKey, ResourceConfig> = {
       },
       contentFields.seoTitle,
       contentFields.seoDescription,
+      contentFields.focusKeyword,
+      contentFields.canonicalUrl,
+      contentFields.robotsIndex,
+      contentFields.robotsFollow,
+      {
+        ...contentFields.ogTitle,
+        help: "Same as live.com og:title. Leave blank to reuse the SEO title.",
+      },
+      {
+        ...contentFields.ogDescription,
+        help: "Same as live.com og:description. Leave blank to reuse the meta description.",
+      },
+      {
+        ...contentFields.ogImageId,
+        help: "Same as live.com og:image. Falls back to the cover image when empty.",
+      },
+      {
+        ...contentFields.twitterImageId,
+        help: "Same as live.com twitter:image. Falls back to the Open Graph image.",
+      },
       contentFields.status,
     ],
     schema: recordSchema({
@@ -944,17 +1005,26 @@ export const resources: Record<ResourceKey, ResourceConfig> = {
       verifiedByName: optionalText(200),
       verifiedByUrl: optionalText(500),
       verifiedByRole: optionalText(200),
-      author: optionalText(200),
+      // DB column is NOT NULL — never send null for an empty author field.
+      author: z.string().trim().max(200).default(""),
       authorRole: optionalText(200),
       authorUrl: optionalText(500),
       reviewedByName: optionalText(200),
       reviewedByRole: optionalText(200),
       reviewedByUrl: optionalText(500),
       coverMediaId: optionalUuid,
-      excerpt: z.string().trim().max(100_000),
+      excerpt: z.string().trim().max(100_000).default(""),
       body: richText,
       seoTitle,
       seoDescription,
+      focusKeyword,
+      canonicalUrl,
+      robotsIndex: z.boolean(),
+      robotsFollow: z.boolean(),
+      ogTitle: optionalText(300),
+      ogDescription: optionalText(500),
+      ogImageId: optionalUuid,
+      twitterImageId: optionalUuid,
       status,
     }),
   },
@@ -2505,5 +2575,22 @@ export function parseResource(
         : (issue?.message ?? "Check the form."),
     );
   }
-  return parsed.data;
+  const data = parsed.data as Record<string, unknown>;
+  if (resource === "product-categories" && typeof data.body === "string") {
+    data.body = cleanCategoryEditorBody(data.body);
+  }
+  // City/export pages imported blog cards, mid-body product images, and contact
+  // CTAs into the body. Strip them on save so Related product / quote UI stay
+  // the only homes for that content.
+  if (
+    (resource === "locations" || resource === "exports") &&
+    typeof data.body === "string"
+  ) {
+    const place =
+      resource === "locations"
+        ? String(data.locationName ?? "")
+        : String(data.country ?? "");
+    data.body = normalizeLocationBody(data.body, place);
+  }
+  return data;
 }

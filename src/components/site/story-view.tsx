@@ -4,6 +4,7 @@ import { CmsImage } from "@/components/site/cms-image";
 import { QuoteForm } from "@/components/site/quote-form";
 import { RichTextHtml } from "@/components/site/rich-text-html";
 import { cleanPublicExcerpt, cleanPublicTitle } from "@/lib/cms/clean-copy";
+import { removeOpeningArticleTitle } from "@/lib/cms/product-article";
 import type { PublishedContent } from "@/lib/cms/published-content";
 
 function formatDate(value: string | undefined) {
@@ -32,6 +33,9 @@ export function StoryView({ content }: { content: PublishedContent }) {
     content.meta?.productLine,
   ].filter((item): item is string => Boolean(item));
   const title = cleanPublicTitle(content.title);
+  const articleBody = isPost
+    ? removeOpeningArticleTitle(content.body, content.title)
+    : content.body;
   const lead = cleanPublicExcerpt(content.summary ?? "", 320);
   const cover = content.cover ?? content.hero ?? null;
 
@@ -53,29 +57,52 @@ export function StoryView({ content }: { content: PublishedContent }) {
   const verifiedByRole = meta.verifiedByRole?.trim();
   const verifiedByUrl = meta.verifiedByUrl?.trim();
 
-  if (content.kind === "location") {
+  if (content.kind === "location" || content.kind === "export") {
+    const place =
+      content.kind === "location"
+        ? [content.meta?.locationName, content.meta?.region]
+            .filter(Boolean)
+            .filter((value, index, list) => list.indexOf(value) === index)
+            .join(", ")
+        : [content.meta?.country, content.meta?.productLine]
+            .filter(Boolean)
+            .join(" · ");
+    const hub =
+      content.kind === "location"
+        ? { href: "/city/", label: "City" }
+        : { href: "/exports/", label: "Exports" };
+
     return (
       <main className="product-page location-page">
-        <section className="product-title-band">
-          <div className="site-container">
-            <Breadcrumbs
-              items={[
-                { href: "/", label: "Home" },
-                { href: "/products/", label: "Products" },
-                { label: title },
-              ]}
-            />
-            <h1>{title}</h1>
-            <p>
-              {[content.meta?.locationName, content.meta?.region]
-                .filter(Boolean)
-                .join(", ") || "Jyoti Hydraulic"}
+        <section className="site-page-banner catalogue-page-banner">
+          <div className="site-container page-banner-inner">
+            <div className="catalogue-banner-crumbs">
+              <Breadcrumbs
+                items={[
+                  { href: "/", label: "Home" },
+                  hub,
+                  { label: title },
+                ]}
+              />
+            </div>
+            <h1 className="catalogue-banner-title">{title}</h1>
+            <p className="catalogue-banner-subtitle">
+              {place || "ISO-9001:2015 Certified Company"}
             </p>
           </div>
         </section>
         <div className="site-container product-content-grid location-page__content">
-          <article className="product-page__detail location-page__article">
-            <RichTextHtml html={content.body} className="product-prose" />
+          <article className="product-page__detail location-page__article catalogue-bottom-content__card">
+            {content.image ? (
+              <figure className="location-page__product-figure">
+                <CmsImage
+                  item={content.image}
+                  alt={content.image.alt || title}
+                  className="location-page__product-image"
+                />
+              </figure>
+            ) : null}
+            <RichTextHtml html={content.body} className="product-prose rich-text" />
           </article>
           <aside className="product-quote-card" aria-labelledby="location-quote-title">
             <h2 id="location-quote-title">Get a Quote</h2>
@@ -198,10 +225,10 @@ export function StoryView({ content }: { content: PublishedContent }) {
               className="story-page__cover"
             />
           ) : null}
-          {content.body.trim() ? (
+          {articleBody.trim() ? (
             <article className="story-page__article">
               <RichTextHtml
-                html={content.body}
+                html={articleBody}
                 className="rich-text story-prose"
               />
             </article>

@@ -47,6 +47,7 @@ const groups = [
   [
     "Product detail & 404",
     [
+      "productCertificationText",
       "productOverviewEyebrow",
       "productRelatedTitle",
       "productComingSoonTitle",

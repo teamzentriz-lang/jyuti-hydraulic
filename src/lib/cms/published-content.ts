@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
+import { classifyDatabaseError } from "@/db/errors";
 import {
   exportPages,
   locationPages,
@@ -21,7 +22,12 @@ import {
 } from "@/lib/cms/entity-data";
 import { mediaItems, type MediaItem } from "@/lib/cms/queries";
 import { mediaDeliveryUrl } from "@/lib/media-url";
-import { normalizeLocationBody, normalizeSeoDescription, removeLegacyBlogEmbed } from "@/lib/cms/product-article";
+import {
+  normalizeLocationBody,
+  normalizeSeoDescription,
+  removeLegacyBlogEmbed,
+} from "@/lib/cms/product-article";
+import { removeLegacyProductListing } from "@/lib/cms/legacy-product-listing";
 import type { RouteKind } from "@/lib/paths";
 
 type Db = ReturnType<typeof getDb>;
@@ -105,6 +111,7 @@ export type PublishedContent = {
     imageAlt: string;
   }[];
   brochureUrl?: string | null;
+  productId?: string;
   enquiryEnabled?: boolean;
   filterCategories?: { id: string; title: string; path: string }[];
   childCategories?: {
@@ -129,12 +136,14 @@ export type PublishedContent = {
   detailBlocks?: DetailBlock[];
   features?: PublishedFeature[];
   applications?: PublishedApplication[];
+  options?: PublishedApplication[];
   faqs?: PublishedFaq[];
   contentTables?: PublishedContentTable[];
   technicalTables?: PublishedTechnicalTable[];
   documents?: PublishedDocument[];
   relatedPostIds?: string[];
   parent?: { title: string; path: string } | null;
+  liveSocialMeta?: Record<string, string>;
   robotsIndex?: boolean;
   robotsFollow?: boolean;
 };
@@ -149,11 +158,18 @@ export async function findPublishedTarget(
   db: Db,
   path: string,
 ): Promise<PublishedTarget | null> {
-  const [route] = await db
-    .select()
-    .from(routes)
-    .where(eq(routes.path, path))
-    .limit(1);
+  let route: typeof routes.$inferSelect | undefined;
+  try {
+    [route] = await db
+      .select()
+      .from(routes)
+      .where(eq(routes.path, path))
+      .limit(1);
+  } catch (error) {
+    // The routes table is additive; fall back to the source tables on older
+    // production databases instead of turning every public page into a 500.
+    if (classifyDatabaseError(error).reason !== "schema") throw error;
+  }
   if (route?.status === "published") {
     return { kind: route.kind as RouteKind, entityId: route.entityId };
   }
@@ -257,10 +273,7 @@ function productDetailBlocks(row: typeof products.$inferSelect): DetailBlock[] {
   });
 }
 
-async function categoryProductCards(
-  db: Db,
-  categoryId: string,
-) {
+async function categoryProductCards(db: Db, categoryId: string) {
   const [assignmentTable] = await db.execute<{ tableName: string | null }>(
     sql`select to_regclass('public.product_category_assignments') as "tableName"`,
   );
@@ -338,7 +351,11 @@ async function categoryProductCards(
   for (const row of galleryImages) {
     if (!imageByProduct.has(row.productId)) {
       imageByProduct.set(row.productId, {
-        url: mediaDeliveryUrl({ id: row.mediaId, url: row.url, legacyUrl: row.legacyUrl }),
+        url: mediaDeliveryUrl({
+          id: row.mediaId,
+          url: row.url,
+          legacyUrl: row.legacyUrl,
+        }),
         alt: row.alt ?? "",
       });
     }
@@ -352,7 +369,7 @@ async function categoryProductCards(
     const imageUrl = directImage
       ? mediaDeliveryUrl(directImage)
       : (galleryImage?.url ?? null);
-    const imageAlt = directImage?.alt || galleryImage?.alt || row.title;
+    const imageAlt = (directImage ? directImage.alt : galleryImage?.alt) || row.title;
     return {
       id: row.id,
       title: row.title,
@@ -374,6 +391,7 @@ async function loadProductExtras(
       item.iconMediaId,
       item.imageMediaId,
     ]),
+    ...payload.options.map((item) => item.imageMediaId),
     ...payload.applications.map((item) => item.imageMediaId),
     ...payload.documents.map((item) => item.mediaId),
   ].filter((id): id is string => Boolean(id));
@@ -400,8 +418,13 @@ async function loadProductExtras(
         icon: item.iconMediaId ? (byId.get(item.iconMediaId) ?? null) : null,
         image: item.imageMediaId ? (byId.get(item.imageMediaId) ?? null) : null,
       })),
+    options: payload.options.map((item) => ({
+      title: [item.optionName, item.optionValue].filter(Boolean).join(" – "),
+      description: item.description,
+      image: item.imageMediaId ? (byId.get(item.imageMediaId) ?? null) : null,
+    })).filter((item) => item.title || item.description || item.image),
     applications: payload.applications
-      .filter((item) => item.title.trim() || item.description.trim())
+      .filter((item) => item.title.trim() || item.description.trim() || item.imageMediaId)
       .map((item) => ({
         title: item.title,
         description: item.description,
@@ -418,16 +441,49 @@ async function loadProductExtras(
     ),
     documents: payload.documents
       .filter((doc) => doc.title.trim() || doc.mediaId)
-      .map((doc) => ({
-        title: doc.title,
-        url: doc.mediaId ? (byId.get(doc.mediaId)?.url ?? null) : null,
-        documentType: doc.documentType,
-        description: doc.description,
-      })),
+      .map((doc) => {
+        const file = doc.mediaId ? byId.get(doc.mediaId) : undefined;
+        return {
+          title: doc.title || file?.filename || "",
+          url: file ? mediaDeliveryUrl(file) : null,
+          documentType: doc.documentType,
+          description: doc.description,
+        };
+      }),
     gallery: await mediaItems(payload.galleryMediaIds),
     relatedProductIds: payload.relatedProducts,
     relatedPostIds: payload.relatedPosts.map((item) => item.postId),
   };
+}
+
+/** Featured / gallery image for the related product linked on city/export pages. */
+async function relatedProductImage(
+  db: Db,
+  productId: string | null | undefined,
+): Promise<MediaItem | null> {
+  if (!productId) return null;
+  const [product] = await db
+    .select({
+      featuredImageId: products.featuredImageId,
+      thumbnailId: products.thumbnailId,
+    })
+    .from(products)
+    .where(eq(products.id, productId))
+    .limit(1);
+  const directId = product?.featuredImageId || product?.thumbnailId;
+  if (directId) {
+    const items = await mediaItems([directId]);
+    if (items[0]) return items[0];
+  }
+  const [gallery] = await db
+    .select({ mediaId: productImages.mediaId })
+    .from(productImages)
+    .where(eq(productImages.productId, productId))
+    .orderBy(asc(productImages.sortOrder))
+    .limit(1);
+  if (!gallery?.mediaId) return null;
+  const [item] = await mediaItems([gallery.mediaId]);
+  return item ?? null;
 }
 
 export async function buildPublishedContent(
@@ -465,6 +521,8 @@ export async function buildPublishedContent(
       twitterTitle: row.twitterTitle,
       twitterDescription: row.twitterDescription,
       twitterImage,
+      robotsIndex: row.robotsIndex,
+      robotsFollow: row.robotsFollow,
       body: removeLegacyBlogEmbed(row.body),
       summary: row.excerpt || row.shortDescription || undefined,
       hero,
@@ -496,13 +554,19 @@ export async function buildPublishedContent(
       ogDescription: row.ogDescription,
       ogImage,
       twitterImage,
+      robotsIndex: row.robotsIndex,
+      robotsFollow: row.robotsFollow,
       body: row.body,
       summary: row.excerpt,
       cover,
       meta: {
-        ...(row.publishedAt ? { publishedAt: row.publishedAt.toISOString() } : {}),
+        ...(row.publishedAt
+          ? { publishedAt: row.publishedAt.toISOString() }
+          : {}),
         ...(row.updatedAt ? { updatedAt: row.updatedAt.toISOString() } : {}),
-        ...(row.updatedDateText ? { updatedDateText: row.updatedDateText } : {}),
+        ...(row.updatedDateText
+          ? { updatedDateText: row.updatedDateText }
+          : {}),
         ...(row.author ? { author: row.author } : {}),
         ...(row.authorRole ? { authorRole: row.authorRole } : {}),
         ...(row.authorUrl ? { authorUrl: row.authorUrl } : {}),
@@ -523,9 +587,10 @@ export async function buildPublishedContent(
       .where(eq(productCategories.id, entityId))
       .limit(1);
     if (!row || row.status !== "published") return null;
-    const [image, ogImage] = await Promise.all([
+    const [image, ogImage, twitterImage] = await Promise.all([
       optionalMedia(row.imageId),
       optionalMedia(row.ogImageId),
+      optionalMedia(row.twitterImageId),
     ]);
     const childCategoryRows = await db
       .select({
@@ -587,13 +652,21 @@ export async function buildPublishedContent(
       kind,
       path: row.path,
       title: row.title,
-      subtitle: row.subtitle || "ISO-9001:2015 Certified Company",
+      subtitle: row.subtitle,
       seoTitle: row.seoTitle,
       seoDescription: row.seoDescription,
       focusKeyword: row.focusKeyword,
       canonicalUrl: row.canonicalUrl,
       ogImage,
-      body: removeLegacyBlogEmbed(row.body),
+      ogTitle: row.ogTitle,
+      ogDescription: row.ogDescription,
+      twitterTitle: row.twitterTitle,
+      twitterDescription: row.twitterDescription,
+      twitterImage,
+      liveSocialMeta: row.listingConfig.liveMeta as Record<string, string> | undefined,
+      robotsIndex: row.robotsIndex,
+      robotsFollow: row.robotsFollow,
+      body: removeLegacyProductListing(removeLegacyBlogEmbed(row.body)),
       summary: row.summary,
       image,
       childCategories,
@@ -673,7 +746,11 @@ export async function buildPublishedContent(
     for (const image of relatedImages) {
       if (!relatedImageByProduct.has(image.productId)) {
         relatedImageByProduct.set(image.productId, {
-          url: mediaDeliveryUrl({ id: image.mediaId, url: image.url, legacyUrl: image.legacyUrl }),
+          url: mediaDeliveryUrl({
+            id: image.mediaId,
+            url: image.url,
+            legacyUrl: image.legacyUrl,
+          }),
           alt: image.alt ?? "",
         });
       }
@@ -731,7 +808,10 @@ export async function buildPublishedContent(
           imageAlt: image?.alt || item.title,
         };
       }),
+      relatedPostIds: extras.relatedPostIds,
       brochureUrl: brochure ? mediaDeliveryUrl(brochure) : null,
+      productId: row.id,
+      options: extras.options,
       enquiryEnabled: row.enquiryEnabled,
       sections: extras.sections,
       detailBlocks: extras.detailBlocks,
@@ -754,14 +834,26 @@ export async function buildPublishedContent(
       .where(eq(locationPages.id, entityId))
       .limit(1);
     if (!row || row.status !== "published") return null;
+    const productImage = await relatedProductImage(db, row.productId);
     return {
       kind,
       path: row.path,
       title: row.title,
       seoTitle: row.seoTitle,
       seoDescription: normalizeSeoDescription(row.seoDescription),
+      focusKeyword: row.focusKeyword,
+      canonicalUrl: row.canonicalUrl,
+      robotsIndex: row.robotsIndex,
+      robotsFollow: row.robotsFollow,
       body: normalizeLocationBody(row.body, row.locationName),
-      meta: { locationName: row.locationName, region: row.region },
+      ogTitle: row.ogTitle,
+      ogDescription: row.ogDescription,
+      ogImage: await optionalMedia(row.ogImageId),
+      image: productImage,
+      meta: {
+        locationName: row.locationName,
+        region: row.region ?? "",
+      },
     };
   }
 
@@ -772,14 +864,30 @@ export async function buildPublishedContent(
       .where(eq(exportPages.id, entityId))
       .limit(1);
     if (!row || row.status !== "published") return null;
+    const productImage = await relatedProductImage(db, row.productId);
     return {
       kind,
       path: row.path,
       title: row.title,
       seoTitle: row.seoTitle,
       seoDescription: normalizeSeoDescription(row.seoDescription),
+      focusKeyword: row.focusKeyword,
+      canonicalUrl: row.canonicalUrl,
+      robotsIndex: row.robotsIndex,
+      robotsFollow: row.robotsFollow,
+      ogTitle: row.ogTitle,
+      ogDescription: row.ogDescription,
+      ogImage: await optionalMedia(row.ogImageId),
+      twitterTitle: row.twitterTitle,
+      twitterDescription: row.twitterDescription,
+      twitterImage: await optionalMedia(row.twitterImageId),
+      liveSocialMeta: row.sourceSocialMeta ?? undefined,
       body: normalizeLocationBody(row.body, row.country),
-      meta: { country: row.country, productLine: row.productLine },
+      image: productImage,
+      meta: {
+        country: row.country,
+        productLine: row.productLine ?? "",
+      },
     };
   }
 

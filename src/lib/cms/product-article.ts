@@ -1,4 +1,11 @@
 import { cleanPublicExcerpt } from "@/lib/cms/clean-copy";
+import { removeLegacyBlogEmbed } from "@/lib/cms/legacy-blog-embed";
+
+export {
+  hasLegacyBlogEmbed,
+  legacyBlogEmbedSnippet,
+  removeLegacyBlogEmbed,
+} from "@/lib/cms/legacy-blog-embed";
 
 function plainContent(value: string) {
   return value
@@ -80,46 +87,43 @@ export function readableProductArticle(html: string) {
     .trim();
 }
 
-export function removeLegacyBlogEmbed(html: string) {
-  const marker = [...html.matchAll(/<(p|h[1-6]|div|section)\b[^>]*>([\s\S]*?)<\/\1>/gi)].find((match) => {
-    const text = (match[2] ?? "").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/gi, " ").replace(/\s+/g, " ").trim().toLowerCase();
-    return text === "blogs" || text === "our blogs";
-  });
-  if (!marker || marker.index === undefined) return html;
-  const trailingStart = marker.index + marker[0].length;
-  const trailing = html.slice(trailingStart);
-  if (!/(?:<img\b|<figure\b|Read\s*More)/i.test(trailing)) return html;
-  // Imported blog cards can contain their own headings. Removing only up to
-  // the next heading leaves the remaining cards in the same product article.
-  // Use the final Read More marker as the end of the legacy block, preserving
-  // any genuine product section that follows it.
-  const readMoreMatches = [...trailing.matchAll(/Read\s*More/gi)];
-  const lastReadMore = readMoreMatches.at(-1);
-  if (!lastReadMore || lastReadMore.index === undefined) {
-    return html.slice(0, marker.index).trim();
-  }
-  const afterReadMore = trailing.slice(
-    lastReadMore.index + lastReadMore[0].length,
-  );
-  const closingTag = /<\/(?:p|a|div|li)>/i.exec(afterReadMore);
-  const consumed = closingTag
-    ? lastReadMore.index + lastReadMore[0].length + closingTag.index + closingTag[0].length
-    : trailing.length;
-  return `${html.slice(0, marker.index).trim()}${html.slice(trailingStart + consumed)}`.trim();
+/**
+ * Strip WordPress chrome that does not belong in city/export body copy:
+ * mid-article product images (product media lives on Related product),
+ * contact CTAs (quote form is separate), empty spacer blocks, and the
+ * common “Ovierview” typo from the import.
+ */
+function stripLocationBodyChrome(html: string) {
+  return removeLegacyContactBlocks(removeLegacyBlogEmbed(html))
+    .replace(/inquiry now/gi, "")
+    .replace(/<(h[1-6])\b[^>]*>\s*ovierview\s*<\/\1>/gi, "<$1>Overview</$1>")
+    .replace(
+      /<(h[1-6])\b[^>]*>\s*(?:contact\s+with\s+us|feel\s+free\s+to\s+write[^<]*?anytime)\s*<\/\1>/gi,
+      "",
+    )
+    .replace(/<figure\b[^>]*>[\s\S]*?<\/figure>/gi, "")
+    .replace(/<a\b[^>]*>\s*<img\b[^>]*>\s*<\/a>/gi, "")
+    .replace(/<img\b[^>]*>/gi, "")
+    .replace(/\sclass="[^"]*elementor[^"]*"/gi, "")
+    .replace(/\sdata-(?:start|end|element_type|id|settings|widget_type)="[^"]*"/gi, "")
+    .replace(/<(h[1-6]|p|div|span|strong|em|ul|ol|li)\s+>/gi, "<$1>")
+    .replace(/<p>\s*(?:&nbsp;|\s)*<\/p>/gi, "")
+    .replace(/<ul>\s*<\/ul>/gi, "")
+    .replace(/(?:&nbsp;|\s){2,}/g, " ")
+    .replace(/(?:\s*\n){3,}/g, "\n\n")
+    .trim();
 }
 
 /**
  * Imported location pages occasionally contain copy from the Bihar template.
  * Keep the public page aligned with its saved location until the CMS record is
- * manually corrected, and remove imported blog-card markup from the article.
+ * manually corrected, and remove imported blog-card / mid-body image markup.
  */
 export function normalizeLocationBody(html: string, locationName: string) {
+  const cleaned = stripLocationBodyChrome(html);
   const location = locationName.trim();
-  if (!location) return removeLegacyBlogEmbed(html);
-  return removeLegacyBlogEmbed(html).replace(
-    /\bBihar(?:\s+Sharif)?\b/gi,
-    location,
-  );
+  if (!location) return cleaned;
+  return cleaned.replace(/\bBihar(?:\s+Sharif)?\b/gi, location);
 }
 
 export function normalizeSeoDescription(value: string | null | undefined) {
@@ -135,12 +139,22 @@ export function normalizeSeoDescription(value: string | null | undefined) {
 }
 
 /**
+ * Spec tables belong in the dedicated Specifications editor. Keep them out of
+ * overview HTML so the same Parameter rows are not edited in two places.
+ */
+export function stripSpecTablesFromHtml(html: string) {
+  return html.replace(/<table\b[^>]*>[\s\S]*?<\/table>/gi, "");
+}
+
+/**
  * Product images and related blog cards have their own CMS blocks. Keep them
  * out of the product description so editing copy cannot accidentally publish
  * duplicate media or blog markup.
  */
 export function normalizeProductEditorHtml(html: string) {
-  return removeLegacyContactBlocks(removeLegacyBlogEmbed(html))
+  return stripSpecTablesFromHtml(
+    removeLegacyContactBlocks(removeLegacyBlogEmbed(html)),
+  )
     .replace(/<figure\b[^>]*>[\s\S]*?<\/figure>/gi, "")
     .replace(/<img\b[^>]*>/gi, "")
     .replace(/<p>\s*(?:&nbsp;|\s)*<\/p>/gi, "")
@@ -173,6 +187,27 @@ export function linkedArticlePaths(html: string) {
 
 function normalizedHeading(value: string) {
   return value.replace(/<[^>]+>/g, " ").toLowerCase().replace(/[^a-z0-9]+/g, "").trim();
+}
+
+/**
+ * The public article header already renders the post title. Imports also
+ * placed that title as the first heading inside the saved article body.
+ */
+export function removeOpeningArticleTitle(html: string, title: string) {
+  const expected = normalizedHeading(title);
+  return html.replace(
+    /^\s*<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/i,
+    (match, _level, heading) => {
+      const actual = normalizedHeading(heading);
+      if (!actual || !expected) return match;
+      const shortest = Math.min(actual.length, expected.length);
+      return shortest >= 18 &&
+        (actual.includes(expected.slice(0, shortest)) ||
+          expected.includes(actual.slice(0, shortest)))
+        ? ""
+        : match;
+    },
+  );
 }
 
 /**

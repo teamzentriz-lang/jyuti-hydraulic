@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { helpClass, inputClass, secondaryButtonClass } from "@/components/admin/styles";
 import type { MediaItem } from "@/lib/cms/queries";
 import { ADMIN_UPLOAD_ACCEPT, isImageMimeType, isVideoMimeType } from "@/lib/media-upload";
 import { mediaDeliveryUrl } from "@/lib/media-url";
+
+export const ProductImageNameContext = createContext("");
 
 export function MediaPicker({
   name,
@@ -19,6 +21,7 @@ export function MediaPicker({
   known: MediaItem[];
   onChange?: (ids: string[]) => void;
 }) {
+  const productName = useContext(ProductImageNameContext).trim();
   const [ids, setIds] = useState<string[]>(() => [...(initialIds ?? [])]);
   const [dirty, setDirty] = useState(false);
 
@@ -101,7 +104,12 @@ export function MediaPicker({
     setUploading(true);
     setError("");
     const body = new FormData();
-    for (const file of files) body.append("files", file);
+    for (const file of files) {
+      const extension = file.name.match(/\.[a-z0-9]{1,10}$/i)?.[0];
+      const stem = productName.replace(/[\\/:*?"<>|]+/g, "-").trim();
+      const name = stem && extension && isImageMimeType(file.type) ? stem + extension : file.name;
+      body.append("files", file, name);
+    }
     try {
       const response = await fetch("/api/admin/media/", { method: "POST", body });
       const data = (await response.json()) as { items?: MediaItem[]; error?: string };
@@ -123,23 +131,28 @@ export function MediaPicker({
   const selected = ids.map((id) => items.find((item) => item.id === id) ?? { id, url: "", filename: "Missing file", alt: "", mimeType: "" });
 
   return (
-    <div>
+    <div className="min-w-0">
       <input type="hidden" name={name} value={multiple ? JSON.stringify(ids) : ids[0] ?? ""} />
       <ul className="mb-2 space-y-2">
         {selected.map((item, index) => (
-          <li key={`${item.id}-${index}`} className="flex items-center gap-3 rounded-md border border-line bg-white p-2">
+          <li key={`${item.id}-${index}`} className="flex min-w-0 items-center gap-3 overflow-hidden rounded-md border border-line bg-white p-2">
             {isImageMimeType(item.mimeType) && item.url ? (
               // Admin previews are local or R2 URLs that are not worth optimizing here.
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={mediaDeliveryUrl(item)} alt="" className="h-14 w-14 rounded object-cover" />
+              <img src={mediaDeliveryUrl(item)} alt="" className="h-14 w-14 shrink-0 rounded object-cover" />
             ) : isVideoMimeType(item.mimeType) ? (
-              <span className="flex h-14 w-14 items-center justify-center rounded bg-paper text-xs font-semibold text-muted">Video</span>
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded bg-paper text-xs font-semibold text-muted">Video</span>
             ) : (
-              <span className="flex h-14 w-14 items-center justify-center rounded bg-paper text-xs font-semibold text-muted">PDF</span>
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded bg-paper text-xs font-semibold text-muted">PDF</span>
             )}
-            <span className="min-w-0 flex-1">
+            <span className="min-w-0 flex-1 overflow-hidden">
               <span className="block truncate text-sm font-medium">{item.filename}</span>
-              <span className="block truncate text-xs text-muted">{item.alt || "No alt text"}</span>
+              <span className="block truncate text-xs text-muted">{item.alt || (isImageMimeType(item.mimeType) ? productName : "")}</span>
+              {isImageMimeType(item.mimeType) && item.url ? (
+                <a href={`/admin/media/${item.id}`} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-navy underline">
+                  Edit image alt text (opens in a new tab)
+                </a>
+              ) : null}
             </span>
             {multiple ? (
               <span className="flex gap-2 text-xs font-semibold">
