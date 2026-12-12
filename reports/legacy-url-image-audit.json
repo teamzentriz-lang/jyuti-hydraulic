@@ -1,0 +1,139 @@
+{
+  "generatedAt": "2026-12-12T10:49:34.645Z",
+  "note": "READ-ONLY audit. No database rows were modified.",
+  "mediaSummary": [
+    {
+      "total": 789,
+      "r2": 781,
+      "local": 8,
+      "has_wp_legacy": 778,
+      "has_r2_url": 781
+    }
+  ],
+  "richTextBodiesStillContainingWpUploads": {
+    "count": 12,
+    "hits": [
+      {
+        "table": "products",
+        "id": "2d626335-0972-4e21-9e3a-8b2b6f97fbe1",
+        "path": "products/hydraulic-cylinders/industrial-hydraulic-cylinders",
+        "title": "Industrial Hydraulic Cylinders",
+        "sampleUrls": [
+          "https://jyotihydraulic.com/wp-content/uploads/2025/12/Industrial-Hydraulic-Cylinder-1024x683.jpg"
+        ]
+      },
+      {
+        "table": "products",
+        "id": "2a91a62d-1e95-4ba0-b6fb-1edd29ed9893",
+        "path": "products/hydraulic-power-pack/mini-truck-tipper-hydraulic-system",
+        "title": "Mini Truck Tipper Hydraulic System",
+        "sampleUrls": [
+          "https://jyotihydraulic.com/wp-content/uploads/2025/09/Mini-Truck-Tipper-Hydraulic-System-Jyoti-Hydraulic-1024x768.png"
+        ]
+      },
+      {
+        "table": "products",
+        "id": "e82756e3-e5a0-4ddf-be16-f9664bf2e605",
+        "path": "products/hydraulic-power-pack/bolero-and-pickup-hydraulic-tipper-jack",
+        "title": "Bolero and Pickup Hydraulic Tipper Jack",
+        "sampleUrls": [
+          "https://jyotihydraulic.com/wp-content/uploads/2025/07/Bolero-and-Pickup-Hydraulic-Tipper-Jack-1024x462.png"
+        ]
+      },
+      {
+        "table": "products",
+        "id": "cdc28b8f-9c64-4389-bf0b-3d507befbdbe",
+        "path": "products/hydraulic-power-pack/hydraulic-tail-gate-lifter",
+        "title": "Hydraulic Tail Gate Lifter",
+        "sampleUrls": [
+          "https://jyotihydraulic.com/wp-content/uploads/2025/07/Hydraulic-tail-gate-lifter-1024x583.png"
+        ]
+      },
+      {
+        "table": "products",
+        "id": "46e257bf-9d49-4938-9179-f3c9553b1b1b",
+        "path": "products/rotary-union/hydrogen-gas-rotary-union-manufacturer",
+        "title": "Hydrogen Gas Rotary Union Manufacturer",
+        "sampleUrls": [
+          "https://jyotihydraulic.com/wp-content/uploads/2025/07/Hydrogen-gas-rotary-union-1-1024x419.jpeg"
+        ]
+      },
+      {
+        "table": "products",
+        "id": "63a8f299-5311-4950-a37c-03157224846a",
+        "path": "products/self-loaded-electric-mini-dumper",
+        "title": "Self Loaded Electric Mini Dumper",
+        "sampleUrls": [
+          "https://jyotihydraulic.com/wp-content/uploads/2026/03/Self-loaded-electric-mini-dumper-1024x606.png"
+        ]
+      },
+      {
+        "table": "posts",
+        "id": "ce7d0986-863b-4b74-aaf4-5f1c52923643",
+        "path": "dc-hydraulic-power-pack-by-jyoti-hydraulic-complete-guide",
+        "title": "DC Hydraulic Power Pack by Jyoti Hydraulic: Complete Guide & Industrial Uses",
+        "sampleUrls": [
+          "https://jyotihydraulic.com/wp-content/uploads/2025/06/DC_Hydraulic_Power_Pack_Manufacturer_in_India-_Jyoti_Hydraulic-3-removebg-preview-300x135.png"
+        ]
+      },
+      {
+        "table": "posts",
+        "id": "59d9ebb5-178b-4394-99bf-3c8afaf6fc9f",
+        "path": "iso-90012015-certified-hydraulic-manufacturer-in-india",
+        "title": "ISO 9001:2015 Certified Hydraulic Manufacturer in India: How Jyoti Hydraulic Ensures World-Class Quality Across All Products",
+        "sampleUrls": [
+          "https://jyotihydraulic.com/wp-content/uploads/2026/01/JYOTI-HYDRAULIC-ISO-Certificate-1-725x1024.jpg"
+        ]
+      },
+      {
+        "table": "posts",
+        "id": "62e39590-34ef-4b15-b51b-42c314956b57",
+        "path": "jyoti-hydraulic-at-amtex-2026-visit-hall-12-stall-d-61c",
+        "title": "Jyoti Hydraulic at AMTEX 2026 | Visit Hall 12 Stall D-61C",
+        "sampleUrls": [
+          "https://jyotihydraulic.com/wp-content/uploads/2026/07/ChatGPT-Image-Jul-24-2026-12_35_10-PM-1024x683.png"
+        ]
+      },
+      {
+        "table": "pages",
+        "id": "06ca5e6e-5ec3-4705-b716-0986803788dd",
+        "path": "blogs",
+        "title": "Blogs",
+        "sampleUrls": [
+          "https://jyotihydraulic.com/wp-content/uploads/2026/10/Industrial-Baling-Solutions-for-Smarter-Waste-Management-1024x421.png",
+          "https://jyotihydraulic.com/wp-content/uploads/2026/01/Worm-Gear-Screw-Jack-Manufacturer-Jyoti-Hydraulic-1024x421.png",
+          "https://jyotihydraulic.com/wp-content/uploads/2026/01/Worm-Gear-Screw-Jack-Manufacturer-Jyoti-Hydraulic-1024x421.png"
+        ]
+      },
+      {
+        "table": "pages",
+        "id": "efb0d910-69fa-415d-9349-229ccc555f0c",
+        "path": "certificates",
+        "title": "Certificates",
+        "sampleUrls": [
+          "https://jyotihydraulic.com/wp-content/uploads/2026/01/JYOTI_HYDRAULIC_GST_CERTIFICATE_Page1-724x1024.jpg",
+          "https://jyotihydraulic.com/wp-content/uploads/2026/01/MSME-CERTIFICATE_page-0001-724x1024.jpg",
+          "https://jyotihydraulic.com/wp-content/uploads/2026/01/JYOTI-HYDRAULIC-ISO-Certificate-1-725x1024.jpg",
+          "https://jyotihydraulic.com/wp-content/uploads/2026/01/Jyoti_Hydraulic_GST_Page_2-724x1024.jpg",
+          "https://jyotihydraulic.com/wp-content/uploads/2026/01/Udyam-resistrati_page-0001-725x1024.jpg"
+        ]
+      },
+      {
+        "table": "pages",
+        "id": "2398d92d-a4c1-4521-919d-0be9a9ffe8cb",
+        "path": "gallery",
+        "title": "Gallery",
+        "sampleUrls": [
+          "https://jyotihydraulic.com/wp-content/uploads/2024/11/4-Wheeler-Scissor-Jack.png",
+          "https://jyotihydraulic.com/wp-content/uploads/2024/09/2-3.png",
+          "https://jyotihydraulic.com/wp-content/uploads/2024/11/Scrap-Baling-Machines.png",
+          "https://jyotihydraulic.com/wp-content/uploads/2024/09/4-1.png",
+          "https://jyotihydraulic.com/wp-content/uploads/2024/09/4-2.png"
+        ]
+      }
+    ]
+  },
+  "proposedCodeFix": "Prefer /api/media/{id} or non-WP absolute media.url over legacy WordPress URLs when a media UUID exists.",
+  "databaseMutationRequiredForGallery": false,
+  "databaseMutationOptionalForRichTextBodies": true
+}

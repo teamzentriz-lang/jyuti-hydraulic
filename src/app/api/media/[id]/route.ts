@@ -4,20 +4,36 @@ import { getDb } from "@/db";
 import { classifyDatabaseError } from "@/db/errors";
 import { media, mediaBlobs } from "@/db/schema";
 import { ensureSingletons } from "@/lib/cms/queries";
+import { isWordPressUploadUrl } from "@/lib/media-url";
 import { storageService } from "@/lib/storage";
 
 export const runtime = "nodejs";
 
+function r2PublicObjectUrl(storageKey: string, storedUrl: string) {
+  if (/^https?:\/\//i.test(storedUrl) && !isWordPressUploadUrl(storedUrl)) {
+    return storedUrl;
+  }
+  const base = process.env.R2_PUBLIC_URL?.replace(/\/$/, "");
+  if (!base) return null;
+  const encoded = storageKey.split("/").map(encodeURIComponent).join("/");
+  return `${base}/${encoded}`;
+}
+
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
-  const { id } = await context.params;
+  const { id: rawId } = await context.params;
+  const id = rawId.replace(/\/+$/, "");
   if (!/^[0-9a-f-]{36}$/i.test(id)) return new NextResponse("Not found", { status: 404 });
 
   await ensureSingletons();
   const db = getDb();
   const [file] = await db.select().from(media).where(eq(media.id, id)).limit(1);
   if (!file) return new NextResponse("Not found", { status: 404 });
-  if (file.storageDriver === "r2" && /^https?:\/\//i.test(file.url)) {
-    return NextResponse.redirect(file.url);
+
+  // R2 rows must never fall through to WordPress legacy URLs.
+  if (file.storageDriver === "r2") {
+    const target = r2PublicObjectUrl(file.storageKey, file.url);
+    if (target) return NextResponse.redirect(target);
+    return new NextResponse("R2 public URL is not configured.", { status: 503 });
   }
 
   let blob: { dataBase64: string } | undefined;

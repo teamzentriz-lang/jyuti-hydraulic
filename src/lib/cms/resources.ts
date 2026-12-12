@@ -2467,13 +2467,15 @@ export const resources: Record<ResourceKey, ResourceConfig> = {
     key: "media",
     label: "Media",
     singular: "File",
-    description: "Images, videos, and catalogue PDFs.",
+    description:
+      "Images, videos, and catalogue PDFs from local storage and Cloudflare R2. Search by filename or alt text; use pagination to browse the full library.",
     allowCreate: false,
-    searchColumns: ["filename", "alt"],
+    searchColumns: ["filename", "alt", "originalName"],
     tableColumns: [
       { key: "filename", label: "File" },
       { key: "alt", label: "Alt text" },
       { key: "mimeType", label: "Type" },
+      { key: "storageDriver", label: "Storage" },
       { key: "size", label: "Size" },
     ],
     orderBy: { column: "createdAt", direction: "desc" },

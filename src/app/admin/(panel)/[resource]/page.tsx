@@ -142,6 +142,9 @@ export default async function ResourceListPage({
       <div className="mt-4 flex items-center justify-between text-sm text-muted">
         <p>
           {result.total} record{result.total === 1 ? "" : "s"}
+          {key === "media"
+            ? " (Cloudflare R2 and local). Use search and pagination to browse the full library."
+            : ""}
         </p>
         <div className="flex gap-3">
           {result.page > 1 ? <Link href={`/admin/${key}?page=${result.page - 1}${search}`}>Previous</Link> : null}

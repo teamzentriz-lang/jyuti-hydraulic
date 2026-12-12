@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import { isImageMimeType } from "@/lib/media-upload";
 import { mediaDeliveryUrl } from "@/lib/media-url";
 
@@ -11,15 +14,21 @@ export function MediaListThumb({
   mimeType: string;
   filename: string;
 }) {
-  if (isImageMimeType(mimeType) && url) {
+  const [failed, setFailed] = useState(false);
+  if (isImageMimeType(mimeType) && url && !failed) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={mediaDeliveryUrl({ id, url })} alt="" className="mr-2 inline-block h-10 w-10 rounded object-cover align-middle" />
+      <img
+        src={mediaDeliveryUrl({ id, url })}
+        alt=""
+        className="mr-2 inline-block h-10 w-10 rounded object-cover align-middle"
+        onError={() => setFailed(true)}
+      />
     );
   }
   return (
     <span className="mr-2 inline-flex h-10 w-10 items-center justify-center rounded bg-paper text-[10px] font-semibold text-muted">
-      {mimeType === "application/pdf" ? "PDF" : "File"}
+      {failed ? "N/A" : mimeType === "application/pdf" ? "PDF" : "File"}
     </span>
   );
 }
