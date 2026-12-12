@@ -1,0 +1,18 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"],
+    "paths": {
+      "@/*": ["../src/*"]
+    }
+  },
+  "include": [
+    "./audit-one-media.ts",
+    "./audit-cms-media-library.ts",
+    "./audit-legacy-media-urls.ts",
+    "./check-media-url-counts.ts",
+    "./audit-wp-body-urls.ts"
+  ],
+  "exclude": ["node_modules"]
+}
