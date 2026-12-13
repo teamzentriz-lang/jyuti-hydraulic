@@ -21,19 +21,9 @@ export function QuoteForm({
     null,
   );
 
-  if (state && "ok" in state && state.ok) {
-    return (
-      <div className="quote-success">
-        <p>{state.message}</p>
-        <p>We reply on the next working day. You can also call or email the details on this page.</p>
-        <Link href="/products/">Browse products</Link>
-      </div>
-    );
-  }
-
   return (
     <form className="quote-form quote-form--compact" action={action}>
-      <input type="hidden" name="source" value={productId ? "product" : "quote"} />
+      <input type="hidden" name="source" value={productId ? "product" : pagePath === "/contact/" ? "contact" : "quote"} />
       {productId && <input type="hidden" name="productId" value={productId} />}
       <input type="hidden" name="pagePath" value={pagePath} />
       <input type="hidden" name="subject" value={subject || "Website enquiry"} />

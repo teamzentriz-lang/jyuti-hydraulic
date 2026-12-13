@@ -1,11 +1,11 @@
 "use server";
 
 import { and, eq } from "drizzle-orm";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { inquiries, products } from "@/db/schema";
 import { sendEnquiryEmail } from "@/lib/mail";
-import { getSettings } from "@/lib/cms/queries";
 import { sendPushToAllSubscribers } from "@/lib/push";
 
 export type InquiryState =
@@ -28,7 +28,7 @@ export async function submitInquiryAction(
   formData: FormData,
 ): Promise<InquiryState> {
   if (String(formData.get("companyWebsite") ?? "").trim()) {
-    return { ok: true, message: "Thanks. Our team will contact you shortly." };
+    redirect("/thank-you/");
   }
 
   const parsed = inquirySchema.safeParse({
@@ -51,14 +51,13 @@ export async function submitInquiryAction(
   const message = [parsed.data.message, parsed.data.requirements && `Requirements: ${parsed.data.requirements}`]
     .filter(Boolean).join("\n");
   const productId = String(formData.get("productId") ?? "").trim();
-  let productEmail: string | null = null;
+  let inquiryId: string;
   try {
     const [product] = z.string().uuid().safeParse(productId).success
-      ? await getDb().select({ id: products.id, email: products.enquiryEmail }).from(products)
+      ? await getDb().select({ id: products.id }).from(products)
           .where(and(eq(products.id, productId), eq(products.status, "published"))).limit(1)
       : [];
-    productEmail = product?.email ?? null;
-    await getDb()
+    const [saved] = await getDb()
       .insert(inquiries)
       .values({
         name: parsed.data.name,
@@ -70,7 +69,8 @@ export async function submitInquiryAction(
         source: parsed.data.source,
         pagePath: parsed.data.pagePath || null,
         productId: product?.id ?? null,
-      });
+      }).returning({ id: inquiries.id });
+    inquiryId = saved.id;
   } catch {
     return {
       error: "We could not save your enquiry. Please call us or try again.",
@@ -89,8 +89,6 @@ export async function submitInquiryAction(
   }
 
   try {
-    const settings = await getSettings();
-    const to = productEmail || settings.enquiryToEmail || settings.emailPrimary;
     const lines = [
       `Name: ${parsed.data.name}`,
       `Email: ${parsed.data.email}`,
@@ -101,19 +99,20 @@ export async function submitInquiryAction(
       "",
       message,
     ].filter((line) => line !== "");
-    await sendEnquiryEmail({
-      to,
+    const delivery = await sendEnquiryEmail({
+      to: ["sales@jyotihydraulic.com", "info@jyotihydraulic.com"],
       replyTo: parsed.data.email,
       subject: parsed.data.subject
         ? `Quote enquiry: ${parsed.data.subject}`
         : `Quote enquiry from ${parsed.data.name}`,
       text: lines.join("\n"),
     });
+    if (!delivery.sent) console.error("Incomplete enquiry email delivery", inquiryId, delivery.reason);
   } catch {
-    // The enquiry is already saved for the admin inbox.
+    console.error("Enquiry saved but SMTP delivery failed", inquiryId);
   }
 
-  return { ok: true, message: "Thanks. Our team will contact you shortly." };
+  redirect("/thank-you/");
 }
 
 export async function subscribeNewsletterAction(
