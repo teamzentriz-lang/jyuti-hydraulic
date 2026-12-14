@@ -218,7 +218,7 @@ export const getSite = cache(async (): Promise<SiteContext> => {
       ? (mediaById.get(header.mobileLogoId) ?? null)
       : null,
     footerLogo: footer.logoId ? (mediaById.get(footer.logoId) ?? null) : null,
-    headerNav: addVideosNav(mergedHeaderNav.length ? mergedHeaderNav : fallbackHeaderNav(catalogNav)),
+    headerNav: withoutBlogNav(addVideosNav(mergedHeaderNav.length ? mergedHeaderNav : fallbackHeaderNav(catalogNav))),
     footerNav: footerNav.length ? footerNav : fallbackFooterNav(catalogNav),
     html: {
       commonHeaderHtml: htmlSettings[0]?.commonHeaderHtml ?? "",
@@ -234,6 +234,13 @@ function addVideosNav(items: NavItem[]) {
     const isGallery = item.label.trim().toLowerCase() === "gallery" || normalizedHref === "/gallery";
     if (!isGallery || item.children.some((child) => child.href.replace(/\/+$/, "") === "/video")) return item;
     return { ...item, children: [...item.children, navItem("gallery-videos", "Videos", "/video/")] };
+  });
+}
+
+function withoutBlogNav(items: NavItem[]) {
+  return items.filter((item) => {
+    const normalizedHref = item.href.replace(/\/+$/, "");
+    return item.label.trim().toLowerCase() !== "blogs" && normalizedHref !== "/blogs";
   });
 }
 
