@@ -31,6 +31,7 @@ import {
 } from "@/lib/cms/product-nav";
 import { withBrandDefaults } from "@/lib/brand";
 import { normalizePath, publicPath } from "@/lib/paths";
+import { staticRedirectTarget } from "@/lib/redirects";
 
 export type { PublishedContent };
 
@@ -282,6 +283,15 @@ function fallbackFooterNav(catalog: NavItem[]): NavItem[] {
 export async function findActiveRedirect(requestPath: string) {
   const db = getDb();
   const normalized = publicPath(normalizePath(requestPath));
+  const staticTarget = staticRedirectTarget(normalized);
+  if (staticTarget) {
+    return {
+      fromPath: normalized,
+      toPath: staticTarget,
+      statusCode: 301,
+      active: true,
+    };
+  }
   const [row] = await optionalSchemaRows(
     db
       .select()

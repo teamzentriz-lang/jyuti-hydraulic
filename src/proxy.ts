@@ -2,9 +2,16 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { locationPages } from "@/db/schema";
 import { NextResponse, type NextRequest } from "next/server";
+import { staticRedirectTarget } from "@/lib/redirects";
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const staticTarget = staticRedirectTarget(pathname);
+  if (staticTarget) {
+    const url = request.nextUrl.clone();
+    url.pathname = staticTarget;
+    return NextResponse.redirect(url, 301);
+  }
   if (/^\/city\/[a-z0-9%-]+\/?$/i.test(pathname) && /%20/i.test(pathname)) {
     const url = request.nextUrl.clone();
     url.pathname = pathname.replace(/(?:%20|-)+/gi, "-").replace(/\/?$/, "/");
