@@ -76,7 +76,7 @@ export const defaultTestimonials: TestimonialItem[] = [];
 export const defaultStrengths: StrengthItem[] = [
   { icon: "quality", title: "High Quality", subtitle: "Manufacturing" },
   { icon: "custom", title: "Custom-Built", subtitle: "Solutions" },
-  { icon: "supply", title: "Pan India", subtitle: "Supply" },
+  { icon: "supply", title: "Global", subtitle: "Supply" },
   { icon: "support", title: "Technical", subtitle: "Support" },
   { icon: "trusted", title: "Trusted by", subtitle: "Industries" },
 ];
@@ -85,7 +85,7 @@ export const defaultStats: StatItem[] = [
   { value: "12+", label: "Years of Experience" },
   { value: "1000+", label: "Products Delivered" },
   { value: "500+", label: "Happy Clients" },
-  { value: "Pan India", label: "Supply Network" },
+  { value: "Global", label: "Supply Network" },
 ];
 
 export const defaultUsps: UspItem[] = [
@@ -96,7 +96,7 @@ export const defaultUsps: UspItem[] = [
   },
   {
     number: "02",
-    title: "Pan-India supply",
+    title: "Global supply",
     body: "Reliable product availability and delivery support across industrial regions.",
   },
   {

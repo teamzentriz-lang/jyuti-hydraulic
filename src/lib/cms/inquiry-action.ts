@@ -102,9 +102,7 @@ export async function submitInquiryAction(
     const delivery = await sendEnquiryEmail({
       to: ["sales@jyotihydraulic.com", "info@jyotihydraulic.com"],
       replyTo: parsed.data.email,
-      subject: parsed.data.subject
-        ? `Quote enquiry: ${parsed.data.subject}`
-        : `Quote enquiry from ${parsed.data.name}`,
+      subject: "Website Enquiry – Jyoti Hydraulic",
       text: lines.join("\n"),
     });
     if (!delivery.sent) console.error("Incomplete enquiry email delivery", inquiryId, delivery.reason);
