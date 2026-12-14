@@ -42,11 +42,11 @@ export async function galleryVideosFromCms() {
 export function GalleryVideos({ videos }: { videos: { id: string; title: string }[] }) {
   if (!videos.length) return null;
   return (
-    <section className="gallery-videos about-in">
+    <section className="gallery-videos about-in" aria-labelledby="gallery-videos-title">
       <div className="media-library__heading">
         <div>
           <p className="section-label">Video</p>
-          <h2>Watch our hydraulic systems in action</h2>
+          <h2 id="gallery-videos-title">Watch our hydraulic systems in action</h2>
         </div>
       </div>
       <ul className="gallery-video-grid">

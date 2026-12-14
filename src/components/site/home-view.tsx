@@ -244,7 +244,7 @@ export async function HomeView() {
           </div>
         </section>
       ) : null}
-      {videos.length ? <GalleryVideos videos={videos} /> : null}
+      {videos.length ? <GalleryVideos videos={videos.slice(0, 3)} /> : null}
       <section className="custom-band">
         <div className="site-container custom-band__inner">
           <div className="custom-band__panel">
