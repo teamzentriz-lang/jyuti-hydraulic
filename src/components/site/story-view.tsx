@@ -284,7 +284,7 @@ export async function StoryView({ content }: { content: PublishedContent }) {
                     <img src={post.coverUrl || "/placeholders/product.svg"} alt={post.coverAlt || post.title} loading="lazy" />
                   </Link>
                   <div className="blog-card__content">
-                    <h3><Link href={postPath}>{cleanPublicTitle(post.title)}</Link></h3>
+                    <h2><Link href={postPath}>{cleanPublicTitle(post.title)}</Link></h2>
                     {post.excerpt ? <p>{cleanPublicExcerpt(post.excerpt, 150)}</p> : null}
                     <Link href={postPath} className="blog-card__link">Read more <span aria-hidden>→</span></Link>
                   </div>
