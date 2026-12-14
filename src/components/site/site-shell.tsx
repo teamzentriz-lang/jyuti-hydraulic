@@ -182,7 +182,7 @@ export async function SiteShell({
                 {topEmail ? (
                   <a
                     href={`mailto:${topEmail}`}
-                    className="transition hover:text-signal"
+                    className="email-link"
                   >
                     {topEmail}
                   </a>

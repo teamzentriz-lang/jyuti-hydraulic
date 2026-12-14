@@ -203,7 +203,7 @@ export const getSite = cache(async (): Promise<SiteContext> => {
   const uniqueMediaIds = [...new Set(mediaIds)];
   const mediaById = await loadAvailableMedia(uniqueMediaIds);
   const siteLogo = settings.logoId ? mediaById.get(settings.logoId) : undefined;
-  const headerNav = mergeProductsNavChildren(headerNavTree, productsMenuNav);
+  const mergedHeaderNav = mergeProductsNavChildren(headerNavTree, productsMenuNav);
   const footerNav = dedupeNavRoots(
     buildNavTree(navRows.filter((row) => row.location === "footer")),
   );
@@ -218,7 +218,7 @@ export const getSite = cache(async (): Promise<SiteContext> => {
       ? (mediaById.get(header.mobileLogoId) ?? null)
       : null,
     footerLogo: footer.logoId ? (mediaById.get(footer.logoId) ?? null) : null,
-    headerNav: headerNav.length ? headerNav : fallbackHeaderNav(catalogNav),
+    headerNav: addVideosNav(mergedHeaderNav.length ? mergedHeaderNav : fallbackHeaderNav(catalogNav)),
     footerNav: footerNav.length ? footerNav : fallbackFooterNav(catalogNav),
     html: {
       commonHeaderHtml: htmlSettings[0]?.commonHeaderHtml ?? "",
@@ -227,6 +227,15 @@ export const getSite = cache(async (): Promise<SiteContext> => {
     },
   };
 });
+
+function addVideosNav(items: NavItem[]) {
+  return items.map((item) => {
+    const normalizedHref = item.href.replace(/\/+$/, "");
+    const isGallery = item.label.trim().toLowerCase() === "gallery" || normalizedHref === "/gallery";
+    if (!isGallery || item.children.some((child) => child.href.replace(/\/+$/, "") === "/video")) return item;
+    return { ...item, children: [...item.children, navItem("gallery-videos", "Videos", "/video/")] };
+  });
+}
 
 function navItem(
   id: string,

@@ -66,11 +66,11 @@ export async function ContactSection({
           label: "Email Us",
           value: (
             <>
-              <a href={`mailto:${email}`}>{email}</a>
+              <a className="email-link" href={`mailto:${email}`}>{email}</a>
               {emailSecondary ? (
                 <>
                   <br />
-                  <a href={`mailto:${emailSecondary}`}>{emailSecondary}</a>
+                  <a className="email-link" href={`mailto:${emailSecondary}`}>{emailSecondary}</a>
                 </>
               ) : null}
             </>
