@@ -604,6 +604,7 @@ html.is-navigating a[href] {
   transform: translateY(0);
 }
 .products-flyout {
+  position: relative;
   display: flex;
   align-items: stretch;
   gap: 1.15rem;
@@ -653,8 +654,8 @@ html.is-navigating a[href] {
   line-height: 1.35;
   text-decoration: none;
 }
-.products-flyout__item:hover .products-flyout__anchor,
-.products-flyout__item.is-active .products-flyout__anchor {
+.products-flyout__item:hover > .products-flyout__anchor,
+.products-flyout__item.is-active > .products-flyout__anchor {
   color: #1a56c4;
   font-weight: 600;
 }
@@ -6373,5 +6374,10 @@ html.is-navigating a[href] {
 }
 
 .banner-controls .home-banner__nav { display:grid; }
-.products-flyout details summary { cursor:pointer; }
-.products-flyout details ul { padding-inline-start:1rem; }
+.products-flyout__children {
+  position: absolute;
+  left: calc(100% - 0.65rem);
+  top: 0;
+  border: 1px solid var(--color-line);
+  box-shadow: 0 8px 20px #06274724;
+}

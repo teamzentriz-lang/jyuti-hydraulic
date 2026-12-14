@@ -14,7 +14,7 @@ import {
 import type { AnyPgTable } from "drizzle-orm/pg-core";
 import { getDb, withDatabaseRetry } from "@/db";
 import { classifyDatabaseError, type DatabaseFailure } from "@/db/errors";
-import { mediaDeliveryUrl } from "@/lib/media-url";
+import { isPlaceholderMedia, mediaDeliveryUrl } from "@/lib/media-url";
 import {
   blogCategories,
   blogTags,
@@ -1297,6 +1297,10 @@ export type CatalogueItem = CatalogueGroup & {
   kind: "category" | "product";
 };
 
+function bodyImageId(body: AnyColumn) {
+  return sql<string | null>`substring(${body} from '<img[^>]*[[:space:]]src=["'']/api/media/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/?["'']')`;
+}
+
 export async function catalogueListing() {
   const db = getDb();
   const categoryRows = await db
@@ -1306,29 +1310,13 @@ export async function catalogueListing() {
       path: productCategories.path,
       summary: productCategories.summary,
       parentId: productCategories.parentId,
+      bodyImageId: bodyImageId(productCategories.body),
       imageId: productCategories.imageId,
       thumbnailId: productCategories.thumbnailId,
     })
     .from(productCategories)
     .where(eq(productCategories.status, "published"))
     .orderBy(asc(productCategories.sortOrder), asc(productCategories.title));
-
-  const categoryMedia = await mediaItems(
-    categoryRows.flatMap((row) =>
-      [row.thumbnailId, row.imageId].filter((id): id is string => Boolean(id)),
-    ),
-  );
-  const categoryMediaById = new Map(
-    categoryMedia.map((item) => [item.id, item]),
-  );
-  const categoryImage = (row: (typeof categoryRows)[number]) => {
-    const item =
-      (row.thumbnailId ? categoryMediaById.get(row.thumbnailId) : undefined) ??
-      (row.imageId ? categoryMediaById.get(row.imageId) : undefined);
-    return item
-      ? { url: mediaDeliveryUrl(item), alt: item.alt || row.title }
-      : { url: null, alt: row.title };
-  };
 
   const parentOf = new Map(categoryRows.map((row) => [row.id, row.parentId]));
   const rootOf = (id: string | null) => {
@@ -1341,19 +1329,6 @@ export async function catalogueListing() {
     return current ?? "";
   };
 
-  const topLevel = categoryRows.filter((row) => !row.parentId);
-  const groups = (topLevel.length ? topLevel : categoryRows).map((row) => {
-    const image = categoryImage(row);
-    return {
-      id: row.id,
-      title: row.title,
-      path: row.path,
-      summary: row.summary,
-      imageUrl: image.url,
-      imageAlt: image.alt,
-    };
-  });
-
   const productRows = await db
     .select({
       id: products.id,
@@ -1361,11 +1336,22 @@ export async function catalogueListing() {
       path: products.path,
       summary: products.summary,
       categoryId: products.categoryId,
+      subCategoryId: products.subCategoryId,
+      thumbnailId: products.thumbnailId,
+      featuredImageId: products.featuredImageId,
+      bodyImageId: bodyImageId(products.body),
     })
     .from(products)
     .where(eq(products.status, "published"))
     .orderBy(asc(products.sortOrder), asc(products.title));
 
+  const directMedia = await mediaItems([
+    ...categoryRows.flatMap(row => [row.thumbnailId, row.imageId, row.bodyImageId]),
+    ...productRows.flatMap(row => [row.thumbnailId, row.featuredImageId, row.bodyImageId]),
+  ].filter((id): id is string => Boolean(id)));
+  const byId = new Map(directMedia.filter(item => !isPlaceholderMedia(item)).map(item => [
+    item.id, { url: mediaDeliveryUrl(item), alt: item.alt },
+  ]));
   const productImageRows = productRows.length
     ? await db
         .select({
@@ -1387,7 +1373,7 @@ export async function catalogueListing() {
     : [];
   const productImageById = new Map<string, { url: string; alt: string }>();
   for (const row of productImageRows) {
-    if (!productImageById.has(row.productId)) {
+    if (!isPlaceholderMedia(row) && !productImageById.has(row.productId)) {
       productImageById.set(row.productId, {
         url: mediaDeliveryUrl({
           id: row.mediaId,
@@ -1398,6 +1384,35 @@ export async function catalogueListing() {
       });
     }
   }
+
+  const categoryProductImages = new Map<string, { url: string; alt: string }>();
+  for (const row of productRows) {
+    const image = byId.get(row.thumbnailId ?? "") ?? byId.get(row.featuredImageId ?? "")
+      ?? productImageById.get(row.id) ?? byId.get(row.bodyImageId ?? "");
+    if (!image) continue;
+    productImageById.set(row.id, image);
+    for (const categoryId of [row.categoryId, row.subCategoryId]) {
+      if (categoryId && !categoryProductImages.has(categoryId)) categoryProductImages.set(categoryId, image);
+    }
+  }
+  const categoryImage = (row: (typeof categoryRows)[number]) => {
+    const image = byId.get(row.thumbnailId ?? "") ?? byId.get(row.imageId ?? "")
+      ?? categoryProductImages.get(row.id) ?? byId.get(row.bodyImageId ?? "");
+    return { url: image?.url ?? null, alt: image?.alt || row.title };
+  };
+
+  const topLevel = categoryRows.filter((row) => !row.parentId);
+  const groups = (topLevel.length ? topLevel : categoryRows).map((row) => {
+    const image = categoryImage(row);
+    return {
+      id: row.id,
+      title: row.title,
+      path: row.path,
+      summary: row.summary,
+      imageUrl: image.url,
+      imageAlt: image.alt,
+    };
+  });
 
   const childCategories: CatalogueItem[] = categoryRows
     .filter((row) => row.parentId)
