@@ -15,7 +15,12 @@ export async function proxy(request: NextRequest) {
   if (!pathname.startsWith("/admin")) {
     const headers = new Headers(request.headers);
     headers.set("x-site-pathname", pathname);
-    return NextResponse.next({ request: { headers } });
+    const response = NextResponse.next({ request: { headers } });
+    const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
+    if (host && host.split(":")[0].toLowerCase().endsWith(".vercel.app")) {
+      response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    }
+    return response;
   }
   if (pathname.startsWith("/admin/login")) return NextResponse.next();
   if (request.cookies.get("jh_session")?.value) return NextResponse.next();

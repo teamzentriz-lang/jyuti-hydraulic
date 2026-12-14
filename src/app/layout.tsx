@@ -10,6 +10,7 @@ import { getHeaderSettings, getSettings, mediaItems } from "@/lib/cms/queries";
 import { siteOrigin } from "@/lib/paths";
 import { NavigationFeedback } from "@/components/site/navigation-feedback";
 import { mediaDeliveryUrl } from "@/lib/media-url";
+import { isIndexingHost } from "@/lib/indexing";
 import { PwaServiceWorker } from "@/components/site/pwa-service-worker";
 import "./globals.css";
 
@@ -46,6 +47,8 @@ async function requestPathname() {
 
 async function publicHeadHtml() {
   try {
+    const requestHeaders = await headers();
+    const host = requestHeaders.get("x-forwarded-host") || requestHeaders.get("host");
     const pathname = await requestPathname();
     if (pathname === "/admin" || pathname.startsWith("/admin/")) return "";
     const db = getDb();
@@ -72,7 +75,8 @@ async function publicHeadHtml() {
     const type = category[0]?.type;
     const categoryType = type && /^[a-z][a-z0-9._:-]*$/i.test(type)
       ? `<meta data-category-og-type="" property="og:type" content="${type}">` : "";
-    return [settings[0]?.commonHeaderHtml, matchingOverride?.headerHtml, categoryType]
+    const previewRobots = isIndexingHost(host) ? "" : '<meta name="robots" content="noindex, nofollow">';
+    return [previewRobots, settings[0]?.commonHeaderHtml, matchingOverride?.headerHtml, categoryType]
       .filter((value): value is string => Boolean(value?.trim()))
       .join("\n");
   } catch {
