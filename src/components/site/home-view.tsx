@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AboutReveal } from "@/components/site/about-reveal";
 import { ContactSection } from "@/components/site/contact-section";
+import { galleryVideosFromCms, GalleryVideos } from "@/components/site/gallery-videos";
 import { CountUp } from "@/components/site/count-up";
 import {
   HomeBanner,
@@ -100,12 +101,13 @@ export async function HomeView() {
     ...home.heroMediaIds,
     ...(home.aboutMediaId ? [home.aboutMediaId] : []),
   ];
-  const [media, featured, showcases, posts, labels] = await Promise.all([
+  const [media, featured, showcases, posts, labels, videos] = await Promise.all([
     mediaItems(mediaIds),
     featuredProductsForHome(home.featuredProductIds),
     homePageCategoryShowcases(home.showcaseCategoryPaths ?? [], 6, 3),
     publishedPosts(3),
     getSiteLabels(),
+    galleryVideosFromCms(),
   ]);
   const mediaById = new Map(media.map((item) => [item.id, item]));
   const heroImages = home.heroMediaIds.flatMap((id) =>
@@ -133,11 +135,19 @@ export async function HomeView() {
     : "/brand/building.webp";
   const aboutImageAlt = aboutImage?.alt || "Jyoti Hydraulic office building";
 
-  const strengths =
-    home.strengths && home.strengths.length > 0
-      ? home.strengths
-      : defaultStrengths;
-  const stats = home.stats && home.stats.length > 0 ? home.stats : defaultStats;
+  const strengths = (home.strengths && home.strengths.length > 0
+    ? home.strengths
+    : defaultStrengths
+  ).map((item) =>
+    item.title.trim().toLowerCase() === "pan india"
+      ? { ...item, title: "Global" }
+      : item,
+  );
+  const stats = (home.stats && home.stats.length > 0 ? home.stats : defaultStats).map((item) =>
+    item.label.trim().toLowerCase() === "supply network"
+      ? { ...item, value: "Global" }
+      : item,
+  );
   const clientLogos =
     home.clientLogos && home.clientLogos.length > 0
       ? home.clientLogos
@@ -234,6 +244,7 @@ export async function HomeView() {
           </div>
         </section>
       ) : null}
+      {videos.length ? <GalleryVideos videos={videos} /> : null}
       <section className="custom-band">
         <div className="site-container custom-band__inner">
           <div className="custom-band__panel">
