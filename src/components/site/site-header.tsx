@@ -111,20 +111,26 @@ function flattenProductsMenu(items: NavItem[]) {
 
 function ProductsPrimaryMenu({ items }: { items: NavItem[] }) {
   const menuItems = flattenProductsMenu(items);
+  const [activeId, setActiveId] = useState<string | null>(null);
   return (
-    <div className="products-flyout">
+    <div className="products-flyout" onMouseLeave={() => setActiveId(null)}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setActiveId(null); }}>
       <ul className="products-flyout__list">
         {menuItems.map(item => (
-          <li key={item.id}>
-            {item.children.length ? (
-              <details>
-                <summary className="products-flyout__anchor">{item.label}</summary>
-                <ul aria-label={item.label}>
-                  <li><NavAnchor item={{ ...item, label: `Explore ${item.label}` }} className="products-flyout__anchor" /></li>
-                  {item.children.map(child => <li key={child.id}><NavAnchor item={child} className="products-flyout__anchor" /></li>)}
-                </ul>
-              </details>
-            ) : <NavAnchor item={item} className="products-flyout__anchor" />}
+          <li key={item.id}
+            className={`products-flyout__item${activeId === item.id ? " is-active" : ""}`}
+            onMouseEnter={() => setActiveId(item.id)} onFocus={() => setActiveId(item.id)}>
+            <NavAnchor item={item} className="products-flyout__anchor" />
+            {item.children.length > 0 && <MenuChevron />}
+            {activeId === item.id && item.children.length > 0 && (
+              <ul className="products-flyout__list products-flyout__children" aria-label={item.label}>
+                {item.children.map(child => (
+                  <li key={child.id} className="products-flyout__item">
+                    <NavAnchor item={child} className="products-flyout__anchor" />
+                  </li>
+                ))}
+              </ul>
+            )}
           </li>
         ))}
       </ul>
