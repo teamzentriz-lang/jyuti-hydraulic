@@ -5,6 +5,7 @@ import { QuoteForm } from "@/components/site/quote-form";
 import { RichTextHtml } from "@/components/site/rich-text-html";
 import { cleanPublicExcerpt, cleanPublicTitle } from "@/lib/cms/clean-copy";
 import { removeOpeningArticleTitle } from "@/lib/cms/product-article";
+import { publishedPosts } from "@/lib/cms/queries";
 import type { PublishedContent } from "@/lib/cms/published-content";
 
 function formatDate(value: string | undefined) {
@@ -18,7 +19,7 @@ function formatDate(value: string | undefined) {
   });
 }
 
-export function StoryView({ content }: { content: PublishedContent }) {
+export async function StoryView({ content }: { content: PublishedContent }) {
   const isPost = content.kind === "post";
   const kicker = isPost
     ? "Insights"
@@ -38,6 +39,9 @@ export function StoryView({ content }: { content: PublishedContent }) {
     : content.body;
   const lead = cleanPublicExcerpt(content.summary ?? "", 320);
   const cover = content.cover ?? content.hero ?? null;
+  const recentPosts = isPost
+    ? (await publishedPosts(4)).filter((post) => post.path !== content.path).slice(0, 3)
+    : [];
 
   const meta = content.meta ?? {};
   const updatedDateRaw =
@@ -261,6 +265,35 @@ export function StoryView({ content }: { content: PublishedContent }) {
           </Link>
         </div>
       </div>
+      {isPost && recentPosts.length ? (
+        <section className="story-recent-posts site-container" aria-labelledby="story-recent-posts-title">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow dark">Knowledge centre</p>
+              <h2 id="story-recent-posts-title">Recent blogs</h2>
+            </div>
+            <Link href="/blogs/" className="site-btn-outline">View all blogs <span aria-hidden>→</span></Link>
+          </div>
+          <ul className="story-recent-posts__grid">
+            {recentPosts.map((post) => {
+              const postPath = post.path.startsWith("/") ? post.path : `/${post.path}/`;
+              return (
+                <li key={post.id} className="blog-card">
+                  <Link href={postPath} className="blog-card__media">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={post.coverUrl || "/placeholders/product.svg"} alt={post.coverAlt || post.title} loading="lazy" />
+                  </Link>
+                  <div className="blog-card__content">
+                    <h2><Link href={postPath}>{cleanPublicTitle(post.title)}</Link></h2>
+                    {post.excerpt ? <p>{cleanPublicExcerpt(post.excerpt, 150)}</p> : null}
+                    <Link href={postPath} className="blog-card__link">Read more <span aria-hidden>→</span></Link>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
     </main>
   );
 }
