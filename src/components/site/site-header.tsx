@@ -1,6 +1,6 @@
 "use client";
 
-import { PhoneLinks } from "./phone-links";
+import { PhoneLinks, primaryPhoneHref } from "./phone-links";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -447,14 +447,14 @@ export function SiteHeader({
         <div className="hidden shrink-0 items-center gap-4 lg:flex">
           {phone ? (
             <div className="header-call">
-              <span className="header-call__icon" aria-hidden>
+              <a className="header-call__icon" href={primaryPhoneHref(phone)} aria-label="Call sales enquiries">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
                   <path
                     d="M7.5 3.8c.4-.4 1-.5 1.5-.2l2.1 1.2c.5.3.8.9.7 1.5l-.4 2.2a1.4 1.4 0 0 1-.8 1l-1.2.6a9.6 9.6 0 0 0 4.8 4.8l.6-1.2c.2-.4.6-.7 1-.8l2.2-.4c.6-.1 1.2.2 1.5.7l1.2 2.1c.3.5.2 1.1-.2 1.5l-1.4 1.4c-.4.4-1 .6-1.6.5C10.2 18.4 5.6 13.8 4.3 7.4c-.1-.6.1-1.2.5-1.6L7.5 3.8Z"
                     fill="currentColor"
                   />
                 </svg>
-              </span>
+              </a>
               <span>
                 <span className="header-call__label">Sales enquiries</span>
                 <strong><PhoneLinks value={phone} /></strong>

@@ -221,12 +221,17 @@ html.is-navigating a[href] {
   line-height: 1.3;
   transition: color 0.25s ease;
 }
+.phone-link,
+.email-link {
+  transition: color 0.2s ease;
+}
+.phone-link:hover,
+.email-link:hover {
+  color: var(--color-signal);
+}
 .header-call:hover .header-call__icon {
   transform: scale(1.06);
   background: var(--color-signal);
-}
-.header-call:hover strong {
-  color: var(--color-signal);
 }
 .float-actions {
   position: fixed;
@@ -5062,8 +5067,8 @@ html.is-navigating a[href] {
   color: inherit;
   text-decoration: none;
 }
-.contact-row:hover a,
-.contact-row:focus-within a {
+.contact-row a:hover,
+.contact-row a:focus-visible {
   color: var(--color-signal);
 }
 .contact-form-wrap {
