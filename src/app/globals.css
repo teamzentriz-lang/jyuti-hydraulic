@@ -1324,6 +1324,7 @@ html.is-navigating a[href] {
 .site-footer__social {
   display: flex;
   gap: 0.5rem;
+  margin-right: 10rem;
 }
 .site-footer__social a {
   display: grid;
@@ -5542,6 +5543,9 @@ html.is-navigating a[href] {
   }
   .site-footer__bar {
     padding-block: 0.65rem 0.35rem;
+  }
+  .site-footer__social {
+    margin-right: 0;
   }
 }
 .mobile-drawer__foot {
