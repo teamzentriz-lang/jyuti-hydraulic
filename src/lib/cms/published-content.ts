@@ -24,7 +24,6 @@ import { mediaItems, type MediaItem } from "@/lib/cms/queries";
 import { mediaDeliveryUrl } from "@/lib/media-url";
 import {
   normalizeLocationBody,
-  normalizeSeoDescription,
   removeLegacyBlogEmbed,
 } from "@/lib/cms/product-article";
 import { removeLegacyProductListing } from "@/lib/cms/legacy-product-listing";
@@ -564,6 +563,7 @@ export async function buildPublishedContent(
       summary: row.excerpt,
       cover,
       meta: {
+        ...(row.legacyId ? { publicationZone: "UTC" } : {}),
         ...(row.publishedAt
           ? { publishedAt: row.publishedAt.toISOString() }
           : {}),
@@ -843,15 +843,15 @@ export async function buildPublishedContent(
       kind,
       path: row.path,
       title: serviceAreaTitle(row.title),
-      seoTitle: row.seoTitle && serviceAreaTitle(row.seoTitle),
-      seoDescription: serviceAreaTitle(normalizeSeoDescription(row.seoDescription)),
+      seoTitle: row.seoTitle,
+      seoDescription: row.seoDescription,
       focusKeyword: row.focusKeyword,
       canonicalUrl: row.canonicalUrl,
       robotsIndex: row.robotsIndex,
       robotsFollow: row.robotsFollow,
       body: normalizeLocationBody(row.body, row.locationName),
-      ogTitle: row.ogTitle && serviceAreaTitle(row.ogTitle),
-      ogDescription: row.ogDescription && serviceAreaTitle(row.ogDescription),
+      ogTitle: row.ogTitle,
+      ogDescription: row.ogDescription,
       ogImage: await optionalMedia(row.ogImageId),
       image: productImage,
       meta: {
@@ -873,17 +873,17 @@ export async function buildPublishedContent(
       kind,
       path: row.path,
       title: serviceAreaTitle(row.title),
-      seoTitle: row.seoTitle && serviceAreaTitle(row.seoTitle),
-      seoDescription: serviceAreaTitle(normalizeSeoDescription(row.seoDescription)),
+      seoTitle: row.seoTitle,
+      seoDescription: row.seoDescription,
       focusKeyword: row.focusKeyword,
       canonicalUrl: row.canonicalUrl,
       robotsIndex: row.robotsIndex,
       robotsFollow: row.robotsFollow,
-      ogTitle: row.ogTitle && serviceAreaTitle(row.ogTitle),
-      ogDescription: row.ogDescription && serviceAreaTitle(row.ogDescription),
+      ogTitle: row.ogTitle,
+      ogDescription: row.ogDescription,
       ogImage: await optionalMedia(row.ogImageId),
-      twitterTitle: row.twitterTitle && serviceAreaTitle(row.twitterTitle),
-      twitterDescription: row.twitterDescription && serviceAreaTitle(row.twitterDescription),
+      twitterTitle: row.twitterTitle,
+      twitterDescription: row.twitterDescription,
       twitterImage: await optionalMedia(row.twitterImageId),
       liveSocialMeta: row.sourceSocialMeta ?? undefined,
       body: normalizeLocationBody(row.body, row.country),

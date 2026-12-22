@@ -1328,16 +1328,16 @@ html.is-navigating a[href] {
 }
 .site-header__social a {
   display: grid;
-  width: 2rem;
-  height: 2rem;
+  width: 1.75rem;
+  height: 1.75rem;
   place-items: center;
-  border: 1px solid var(--color-line);
+  border: 1px solid rgb(255 255 255 / 35%);
   border-radius: 50%;
-  color: var(--color-navy);
+  color: white;
   transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease;
 }
-.site-header__social a:hover {
-  transform: translateY(-2px);
+.site-header__social a:hover,
+.site-header__social a:focus-visible {
   border-color: var(--color-signal);
   background: var(--color-signal);
   color: white;
@@ -4407,11 +4407,10 @@ html.is-navigating a[href] {
   object-fit: contain;
 }
 .product-gallery__stage {
-  display: grid;
+  box-sizing: border-box;
   width: 100%;
   height: clamp(300px, 32vw, 440px);
   min-width: 0;
-  place-items: center;
   overflow: hidden;
   border: 1px solid var(--color-line);
   border-radius: 10px;

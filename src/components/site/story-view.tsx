@@ -8,11 +8,12 @@ import { removeOpeningArticleTitle } from "@/lib/cms/product-article";
 import { publishedPosts } from "@/lib/cms/queries";
 import type { PublishedContent } from "@/lib/cms/published-content";
 
-function formatDate(value: string | undefined) {
+function formatDate(value: string | undefined, timeZone = "Asia/Kolkata") {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
   return date.toLocaleDateString("en-IN", {
+    timeZone,
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -26,7 +27,7 @@ export async function StoryView({ content }: { content: PublishedContent }) {
     : content.kind === "location"
       ? "Locations"
       : "Exports";
-  const date = formatDate(content.meta?.publishedAt);
+  const date = formatDate(content.meta?.publishedAt, content.meta?.publicationZone);
   const chips = [
     content.meta?.locationName,
     content.meta?.region,
@@ -44,13 +45,6 @@ export async function StoryView({ content }: { content: PublishedContent }) {
     : [];
 
   const meta = content.meta ?? {};
-  const updatedDateRaw =
-    meta.updatedDateText?.trim() || formatDate(meta.updatedAt) || date;
-  const updatedDateDisplay = updatedDateRaw
-    ? updatedDateRaw.toLowerCase().startsWith("updated")
-      ? updatedDateRaw
-      : `Updated ${updatedDateRaw}`
-    : "";
   const authorName = meta.author?.trim();
   const authorRole = meta.authorRole?.trim();
   const authorUrl = meta.authorUrl?.trim();
@@ -129,10 +123,10 @@ export async function StoryView({ content }: { content: PublishedContent }) {
             <p className="page-kicker">{kicker}</p>
             <h1>{title}</h1>
             <ul className="story-meta__list" aria-label="Article metadata">
-              {updatedDateDisplay ? (
+              {date ? (
                 <li className="story-meta__item">
                   <span className="story-meta__bullet" aria-hidden="true" />
-                  <span>{updatedDateDisplay}</span>
+                  <time dateTime={meta.publishedAt}>Published {date}</time>
                 </li>
               ) : null}
               {authorName ? (

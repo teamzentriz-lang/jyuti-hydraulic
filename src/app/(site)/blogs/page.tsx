@@ -66,6 +66,7 @@ function BlogCard({
           {post.publishedAt ? (
             <time>
               {post.publishedAt.toLocaleDateString("en-IN", {
+                timeZone: post.legacyId ? "UTC" : "Asia/Kolkata",
                 day: "numeric",
                 month: "short",
                 year: "numeric",

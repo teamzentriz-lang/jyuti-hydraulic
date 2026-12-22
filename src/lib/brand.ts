@@ -38,7 +38,7 @@ export const brand = {
   address: "Plot No. 01 & 02, Sector-57, Faridabad-121004, Haryana, India",
   whatsapp: "919541424317",
   footerText:
-    "Established in 2014, Faridabad, India. Leading manufacturer of hydraulic equipment, jigs, and fixtures.",
+    "Jyoti Hydraulic is a leading manufacturer and global supplier of high-quality hydraulic equipment and customized industrial engineering solutions.",
   quoteCtaLabel: "Get a free quote",
   quoteCtaHref: "/contact/",
 };

@@ -231,7 +231,8 @@ export async function fetchWordPressMenus(): Promise<{ slug: string; name: strin
 export async function fetchSeoFromPublicHtml(publicUrl: string) {
   const response = await fetch(publicUrl, { headers: wpAuthHeaders() });
   const html = await response.text();
-  if (!response.ok || isAutomationBlocked(response.status, html)) {
+  if (!response.ok || isAutomationBlocked(response.status, html) ||
+      new URL(response.url).pathname.replace(/\/+$/, "") !== new URL(publicUrl).pathname.replace(/\/+$/, "")) {
     return { seoTitle: null as string | null, seoDescription: null as string | null };
   }
   const title = html.match(/<title[^>]*>([^<]+)/i)?.[1]?.trim() ?? null;
