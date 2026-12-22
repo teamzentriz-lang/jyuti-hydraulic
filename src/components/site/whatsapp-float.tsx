@@ -122,7 +122,7 @@ function surfaceIsNavy(node: HTMLElement) {
   return false;
 }
 
-export function WhatsAppFloat({ href }: { href: string }) {
+export function WhatsAppFloat({ href, callHref }: { href: string; callHref?: string }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [onDark, setOnDark] = useState(false);
 
@@ -150,6 +150,14 @@ export function WhatsAppFloat({ href }: { href: string }) {
 
   return (
     <div ref={rootRef} className={onDark ? "float-actions is-on-dark" : "float-actions"}>
+      {callHref ? (
+        <a className="float-actions__call" href={callHref} aria-label="Call Jyoti Hydraulic">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+            <path d="M7.5 3.8c.4-.4 1-.5 1.5-.2l2.1 1.2c.5.3.8.9.7 1.5l-.4 2.2a1.4 1.4 0 0 1-.8 1l-1.2.6a9.6 9.6 0 0 0 4.8 4.8l.6-1.2c.2-.4.6-.7 1-.8l2.2-.4c.6-.1 1.2.2 1.5.7l1.2 2.1c.3.5.2 1.1-.2 1.5l-1.4 1.4c-.4.4-1 .6-1.6.5C10.2 18.4 5.6 13.8 4.3 7.4c-.1-.6.1-1.2.5-1.6L7.5 3.8Z" />
+          </svg>
+          <span>Call us</span>
+        </a>
+      ) : null}
       <a
         className="float-actions__whatsapp"
         href={href}
