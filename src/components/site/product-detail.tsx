@@ -296,7 +296,7 @@ export async function ProductDetail({
   const youtubeHref =
     videoSections.length > 0
       ? "#product-tab-video"
-      : settings.youtubeUrl || null;
+      : null;
   const whatsappNumber = settings.whatsapp?.replace(/\D/g, "") ?? "";
   const productInfo = [
     content.shippingArea

@@ -15,7 +15,7 @@ import { footerProductLinks } from "@/lib/site-skeleton";
 import { publicPath } from "@/lib/paths";
 import { mediaDeliveryUrl } from "@/lib/media-url";
 import { getSiteLabels } from "@/lib/cms/queries";
-import { SocialIcons, type SocialLink } from "./social-icons";
+import type { SocialLink } from "./social-icons";
 
 function socialLinks(site: SiteContext) {
   const fromFooter = site.footer.socialLinksJson.filter((item) =>
@@ -349,21 +349,6 @@ export async function SiteShell({
         </div>
         <div className="site-container site-footer__bar">
           <p>{copyright} · <Link href="/privacy/">Privacy</Link></p>
-          {social.length ? (
-            <div className="site-footer__social">
-              {social.map((item) => (
-                <a
-                  key={`${item.network}-${item.url}`}
-                  href={item.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={item.network}
-                >
-                  <SocialMark network={item.network} />
-                </a>
-              ))}
-            </div>
-          ) : null}
         </div>
       </footer>
     </div>
