@@ -1,4 +1,4 @@
-import { PhoneLinks, salesPhones } from "./phone-links";
+import { PhoneLinks, primaryPhoneHref, salesPhones } from "./phone-links";
 import Link from "next/link";
 
 import { NavList } from "@/components/site/nav-list";
@@ -15,6 +15,7 @@ import { footerProductLinks } from "@/lib/site-skeleton";
 import { publicPath } from "@/lib/paths";
 import { mediaDeliveryUrl } from "@/lib/media-url";
 import { getSiteLabels } from "@/lib/cms/queries";
+import { SocialIcons, type SocialLink } from "./social-icons";
 
 function socialLinks(site: SiteContext) {
   const fromFooter = site.footer.socialLinksJson.filter((item) =>
@@ -36,6 +37,15 @@ function socialLinks(site: SiteContext) {
 
   if (site.settings.linkedinUrl)
     fallback.push({ network: "LinkedIn", url: site.settings.linkedinUrl });
+
+  if (!fallback.length) {
+    return [
+      { network: "YouTube", url: "https://www.youtube.com/@jyotihydraulic" },
+      { network: "Facebook", url: "https://www.facebook.com/p/Jyoti-Hydraulic-100092628810438/" },
+      { network: "Instagram", url: "https://www.instagram.com/jyotihydraulic/" },
+      { network: "LinkedIn", url: "https://www.linkedin.com/in/jyotihydraulic/" },
+    ];
+  }
 
   return fallback;
 }
@@ -152,13 +162,12 @@ export async function SiteShell({
       ? storedCopyright.replace(/\b(?:19|20)\d{2}\b(?=[^0-9]*$)/, String(new Date().getFullYear()))
       : `© Copyright ${new Date().getFullYear()} by ${settings.companyName.toLowerCase()}`;
 
-  const social = socialLinks(site).flatMap(item => {
+  const social: SocialLink[] = socialLinks(site).flatMap(item => {
     try {
       const url = new URL(item.url);
       if (url.protocol !== "https:" && url.protocol !== "http:") return [];
-      if (url.pathname === "/") {
-        return /^(www\.)?youtube\.com$/i.test(url.hostname)
-          ? [{ ...item, url: "https://www.youtube.com/@JyotiHydraulic" }] : [];
+      if (/^(www\.)?youtube\.com$/i.test(url.hostname)) {
+        return [{ ...item, url: "https://www.youtube.com/@jyotihydraulic" }];
       }
       return [item];
     } catch { return []; }
@@ -217,6 +226,8 @@ export async function SiteShell({
 
           phone={topPhone}
 
+          social={social}
+
           quoteLabel={quoteLabel}
 
           quoteHref={quoteHref}
@@ -227,9 +238,10 @@ export async function SiteShell({
 
       {children}
 
-      {settings.whatsapp ? (
+      {settings.whatsapp || topPhone ? (
         <WhatsAppFloat
-          href={`https://wa.me/${settings.whatsapp.replace(/\D/g, "")}`}
+          href={`https://wa.me/${(settings.whatsapp || "919541424317").replace(/\D/g, "")}`}
+          callHref={primaryPhoneHref(topPhone)}
         />
       ) : null}
 

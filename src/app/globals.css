@@ -238,6 +238,9 @@ html.is-navigating a[href] {
   right: 24px;
   bottom: 24px;
   z-index: 40;
+  display: grid;
+  justify-items: end;
+  gap: 0.6rem;
 }
 @media (min-width: 1024px) {
   .public-site main {
@@ -329,6 +332,34 @@ html.is-navigating a[href] {
 }
 .float-actions__whatsapp {
   background: #062747;
+}
+.float-actions__call {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  border-radius: 999px;
+  background: #0d4ea6;
+  padding: 0.4rem 0.95rem 0.4rem 0.4rem;
+  color: white;
+  text-decoration: none;
+  box-shadow: 0 10px 24px rgba(6, 39, 71, 0.22);
+  transition: transform 0.25s ease, background 0.25s ease;
+}
+.float-actions__call:hover {
+  transform: translateY(-2px);
+  background: #083d87;
+}
+.float-actions__call svg {
+  width: 34px;
+  height: 34px;
+  padding: 6px;
+  border-radius: 50%;
+  background: #fff;
+  color: #0d4ea6;
+}
+.float-actions__call span {
+  font-size: 0.88rem;
+  font-weight: 800;
 }
 
 .site-btn-outline {
@@ -1308,6 +1339,27 @@ html.is-navigating a[href] {
   background: var(--color-signal);
   color: white;
   transform: translateY(-3px);
+}
+.site-header__social {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.site-header__social a {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border: 1px solid var(--color-line);
+  border-radius: 50%;
+  color: var(--color-navy);
+  transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+.site-header__social a:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-signal);
+  background: var(--color-signal);
+  color: white;
 }
 
 .hero-industrial {
