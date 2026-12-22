@@ -22,8 +22,6 @@ function socialLinks(site: SiteContext) {
     item.url?.trim(),
   );
 
-  if (fromFooter.length) return fromFooter;
-
   const fallback: { network: string; url: string }[] = [];
 
   if (site.settings.youtubeUrl)
@@ -38,16 +36,19 @@ function socialLinks(site: SiteContext) {
   if (site.settings.linkedinUrl)
     fallback.push({ network: "LinkedIn", url: site.settings.linkedinUrl });
 
-  if (!fallback.length) {
-    return [
-      { network: "YouTube", url: "https://www.youtube.com/@jyotihydraulic" },
-      { network: "Facebook", url: "https://www.facebook.com/p/Jyoti-Hydraulic-100092628810438/" },
-      { network: "Instagram", url: "https://www.instagram.com/jyotihydraulic/" },
-      { network: "LinkedIn", url: "https://www.linkedin.com/in/jyotihydraulic/" },
-    ];
-  }
-
-  return fallback;
+  const configured = fromFooter.length ? fromFooter : fallback;
+  const required: { network: string; url: string }[] = [
+    { network: "YouTube", url: "https://www.youtube.com/@jyotihydraulic" },
+    { network: "Facebook", url: "https://www.facebook.com/p/Jyoti-Hydraulic-100092628810438/" },
+    { network: "Instagram", url: "https://www.instagram.com/jyotihydraulic/" },
+    { network: "LinkedIn", url: "https://www.linkedin.com/in/jyotihydraulic/" },
+  ];
+  return [
+    ...configured,
+    ...required.filter((item) =>
+      !configured.some((existing) => existing.network.toLowerCase().includes(item.network.toLowerCase())),
+    ),
+  ];
 }
 
 function SocialMark({ network }: { network: string }) {
