@@ -52,7 +52,7 @@ function publicLegacyUrl(link: string) {
 
 function parsePublishedAt(dateGmt: string | undefined) {
   if (!dateGmt) return null;
-  const date = new Date(dateGmt);
+  const date = new Date(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(dateGmt) ? dateGmt : dateGmt + "Z");
   return Number.isNaN(date.getTime()) ? null : date;
 }
 

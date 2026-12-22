@@ -304,6 +304,14 @@ async function main() {
             continue;
           }
           const data = metadata(html);
+          if (target.table === "location_pages" || target.table === "export_pages") {
+            const expected = "/" + row.path.replace(/^\/+|\/+$/g, "");
+            for (const source of [response.url, data.canonicalUrl]) {
+              if (!source || new URL(source, url).pathname.replace(/\/+$/, "") !== expected) {
+                throw new Error("SEO source does not match CMS path " + expected);
+              }
+            }
+          }
           const values: Record<string, string> = {};
           if (data.seoTitle && availableColumns.has("seo_title")) {
             values.seo_title = clean(data.seoTitle)!;

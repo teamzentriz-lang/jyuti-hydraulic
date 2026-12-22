@@ -11,7 +11,6 @@ import { publicPath } from "@/lib/paths";
 import { mediaDeliveryUrl } from "@/lib/media-url";
 
 import { cleanPublicTitle } from "@/lib/cms/clean-copy";
-import { SocialIcons, type SocialLink } from "./social-icons";
 
 function NavAnchor({
   item,
@@ -365,7 +364,6 @@ export function SiteHeader({
   mobileLogo,
   nav,
   phone,
-  social,
   quoteLabel,
   quoteHref,
   sticky,
@@ -375,7 +373,6 @@ export function SiteHeader({
   mobileLogo: MediaItem | null;
   nav: NavItem[];
   phone: string;
-  social: SocialLink[];
   quoteLabel: string;
   quoteHref: string;
   sticky: boolean;
@@ -448,7 +445,6 @@ export function SiteHeader({
         </nav>
 
         <div className="hidden shrink-0 items-center gap-4 lg:flex">
-          {social.length ? <SocialIcons links={social} className="site-header__social" /> : null}
           {phone ? (
             <div className="header-call">
               <a className="header-call__icon" href={primaryPhoneHref(phone)} aria-label="Call sales enquiries">

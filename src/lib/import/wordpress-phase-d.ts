@@ -19,7 +19,6 @@ import {
   type GeoPage,
 } from "@/lib/import/wordpress-geo";
 import {
-  htmlToPlainSummary,
   processWordPressHtml,
   type MediaLookup,
 } from "@/lib/import/wordpress-html";
@@ -169,8 +168,9 @@ async function upsertLocation(
   const productId = matchCatalogId(hint, matchers.products);
   const categoryId = productId ? null : matchCatalogId(hint, matchers.categories);
 
-  let seoTitle: string | null = title;
-  let seoDescription: string | null = htmlToPlainSummary(body, 500) || null;
+  // Missing metadata must not replace saved SEO with an unrelated body excerpt.
+  let seoTitle: string | undefined;
+  let seoDescription: string | undefined;
   if (!options.skipSeo && !options.dryRun) {
     const seo = await fetchSeoFromPublicHtml(legacyUrl);
     if (seo.seoTitle) seoTitle = seo.seoTitle;
@@ -243,8 +243,9 @@ async function upsertExport(
   const productId = matchCatalogId(hint, matchers.products);
   const categoryId = productId ? null : matchCatalogId(hint, matchers.categories);
 
-  let seoTitle: string | null = title;
-  let seoDescription: string | null = htmlToPlainSummary(body, 500) || null;
+  // Missing metadata must not replace saved SEO with an unrelated body excerpt.
+  let seoTitle: string | undefined;
+  let seoDescription: string | undefined;
   if (!options.skipSeo && !options.dryRun) {
     const seo = await fetchSeoFromPublicHtml(legacyUrl);
     if (seo.seoTitle) seoTitle = seo.seoTitle;
