@@ -11,7 +11,10 @@ import { siteOrigin } from "@/lib/paths";
 
 // Keep this first-page render tied to the PDF it came from.
 function hasJyotiCover(url: string | null) {
-  return url?.split(/[?#]/)[0].endsWith("/97785039-973c-4d2e-8f7b-079324801cbc-e-catalogue-jyoti-hydraulic-new.pdf");
+  const id = "97785039-973c-4d2e-8f7b-079324801cbc";
+  const path = url?.split(/[?#]/)[0].replace(/\/+$/, "");
+  return path?.endsWith(`/api/media/${id}`) ||
+    path?.endsWith(`/${id}-e-catalogue-jyoti-hydraulic-new.pdf`);
 }
 
 function JyotiCover() {
