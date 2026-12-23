@@ -37,6 +37,11 @@ const nextConfig: NextConfig = {
     remotePatterns,
   },
 
+  async rewrites() {
+    // Keep the original WordPress file accessible on case-sensitive hosts.
+    return [{ source: "/llm.txt", destination: "/LLM.txt" }];
+  },
+
   async redirects() {
     return [
       ...Object.entries(legacyProductPaths).map(([source, destination]) => ({
