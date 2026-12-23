@@ -6,8 +6,7 @@ export type GalleryCard = {
   id: string;
   title: string;
   caption: string | null;
-  src: string | null;
-  kind: "image" | "video" | "empty";
+  src: string;
 };
 
 function labelFor(item: GalleryCard) {
@@ -17,7 +16,12 @@ function labelFor(item: GalleryCard) {
 
 export function GalleryGrid({ items }: { items: GalleryCard[] }) {
   const [open, setOpen] = useState<number | null>(null);
+  const [zoom, setZoom] = useState(1);
   const current = open === null ? null : items[open];
+
+  useEffect(() => {
+    setZoom(1);
+  }, [open]);
 
   useEffect(() => {
     if (open === null) return;
@@ -34,31 +38,21 @@ export function GalleryGrid({ items }: { items: GalleryCard[] }) {
 
   return (
     <>
-      <ul className="gallery-mosaic">
+      <ul className="gallery-photo-grid">
         {items.map((item, index) => (
           <li
             key={item.id}
-            className={`gallery-item gallery-item--${index % 7}`}
+            className="gallery-item"
             style={{ animationDelay: `${(index % 8) * 70}ms` }}
           >
             <button
               type="button"
               className="gallery-item__open"
-              onClick={() => item.src && setOpen(index)}
+              onClick={() => setOpen(index)}
             >
               <span className="gallery-item__media">
-                {item.src && item.kind === "video" ? (
-                  <video src={item.src} muted playsInline preload="metadata" />
-                ) : item.src ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={item.src} alt={labelFor(item)} />
-                ) : (
-                  <span className="media-placeholder">
-                    <span>Image</span>
-                    <small>Add media from CMS</small>
-                  </span>
-                )}
-                <span className="gallery-item__number">{String(index + 1).padStart(2, "0")}</span>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={item.src} alt={labelFor(item)} loading={index < 3 ? "eager" : "lazy"} />
               </span>
               <span className="gallery-item__caption">
                 <h3>{labelFor(item)}</h3>
@@ -72,12 +66,16 @@ export function GalleryGrid({ items }: { items: GalleryCard[] }) {
         <div className="gallery-lightbox" role="dialog" aria-modal="true" aria-label={labelFor(current)}>
           <button type="button" className="gallery-lightbox__backdrop" aria-label="Close gallery" onClick={() => setOpen(null)} />
           <figure className="gallery-lightbox__frame">
-            {current.kind === "video" ? (
-              <video src={current.src} controls autoPlay playsInline />
-            ) : (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={current.src} alt={labelFor(current)} />
-            )}
+            <div
+              className="gallery-lightbox__image-wrap"
+              onWheel={(event) => {
+                event.preventDefault();
+                setZoom((value) => Math.min(3, Math.max(1, value + (event.deltaY < 0 ? 0.15 : -0.15))));
+              }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={current.src} alt={labelFor(current)} style={{ transform: `scale(${zoom})` }} />
+            </div>
             <figcaption>
               <strong>{labelFor(current)}</strong>
               {current.caption && current.caption !== current.title ? <span>{current.caption}</span> : null}
@@ -86,6 +84,12 @@ export function GalleryGrid({ items }: { items: GalleryCard[] }) {
           <button type="button" className="gallery-lightbox__close" onClick={() => setOpen(null)} aria-label="Close">
             ×
           </button>
+          <div className="gallery-lightbox__zoom" aria-label="Image zoom controls">
+            <button type="button" onClick={() => setZoom((value) => Math.max(1, value - 0.25))} disabled={zoom <= 1} aria-label="Zoom out">−</button>
+            <span>{Math.round(zoom * 100)}%</span>
+            <button type="button" onClick={() => setZoom((value) => Math.min(3, value + 0.25))} disabled={zoom >= 3} aria-label="Zoom in">+</button>
+            <button type="button" onClick={() => setZoom(1)} disabled={zoom === 1}>Reset</button>
+          </div>
           {items.length > 1 ? (
             <>
               <button

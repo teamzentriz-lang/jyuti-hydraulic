@@ -197,13 +197,14 @@ export function HomeForm({
     missionBody: string;
   };
   media: MediaItem[];
-  products: { value: string; label: string }[];
+  products: { value: string; label: string; disabled?: boolean }[];
 }) {
   const [state, action, pending] = useActionState(saveHomeAction, null);
 
   return (
     <form action={action} className="space-y-6">
       <ErrorNote error={state?.error} />
+      <a href="#featured-products" className="inline-block text-sm font-semibold text-navy underline">Select and arrange featured products</a>
       <section className="space-y-4 rounded-lg border border-line bg-white p-4">
         <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">Banner Slider & Hero</h2>
         <label className="block">
@@ -242,7 +243,8 @@ export function HomeForm({
         <ClientsEditor name="clientLogos" initial={home.clientLogos} />
       </section>
       <section className="space-y-4 rounded-lg border border-line bg-white p-4">
-        <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">About</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">Homepage About Us</h2>
+        <p className="text-sm text-muted">This introduction appears on the homepage. Edit the full About Us page under Pages.</p>
         <label className="block">
           <span className={labelClass}>Title</span>
           <input className={inputClass} name="aboutTitle" defaultValue={home.aboutTitle} />
@@ -253,7 +255,7 @@ export function HomeForm({
         </div>
         <div>
           <span className={labelClass}>Image</span>
-          <MediaPicker name="aboutMediaId" initialIds={home.aboutMediaId ? [home.aboutMediaId] : []} known={media} />
+          <MediaPicker imagesOnly name="aboutMediaId" initialIds={home.aboutMediaId ? [home.aboutMediaId] : []} known={media} />
         </div>
         <div>
           <span className={labelClass}>About pillars (01–03)</span>
@@ -267,9 +269,10 @@ export function HomeForm({
           <ShowcasePathsField name="showcaseCategoryPaths" initial={home.showcaseCategoryPaths} />
         </div>
       </section>
-      <section className="space-y-4 rounded-lg border border-line bg-white p-4">
+      <section id="featured-products" className="scroll-mt-24 space-y-4 rounded-lg border border-line bg-white p-4">
         <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">Featured products</h2>
-        <RelationManyField name="featuredProductIds" options={products} initialIds={home.featuredProductIds} />
+        <p className="text-sm text-muted">Choose products for “Our Product Range”. Use Up and Down to set the order, then save the home page. If no selected products are published, the homepage uses the category grids above.</p>
+        <RelationManyField name="featuredProductIds" options={products} initialIds={home.featuredProductIds} maxItems={12} />
       </section>
       <section className="space-y-4 rounded-lg border border-line bg-white p-4">
         <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">Why choose us</h2>

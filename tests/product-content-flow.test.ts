@@ -4,6 +4,8 @@ import { readProductScalars } from "../src/lib/cms/product-save";
 import { sanitizeRichText } from "../src/lib/sanitize";
 import {
   linkedArticlePaths,
+  normalizeExportBody,
+  productCopy,
   normalizeProductEditorHtml,
   normalizeProductSummary,
   removeOpeningArticleTitle,
@@ -14,6 +16,22 @@ import {
 import { readPageScalars } from "../src/lib/cms/page-save";
 import { cleanCategoryEditorBody } from "../src/lib/cms/legacy-product-listing";
 import { parseResource, readFormData } from "../src/lib/cms/resources";
+import { cleanPageMedia, pagePhotoId } from "../src/lib/cms/page-photos";
+import { normalizeLocationBody } from "../src/lib/cms/product-article";
+
+test("city pages use the first WordPress photo and clean Elementor heading variants", () => {
+  const id = "7e43c12c-7d5a-41e5-af5a-db33b04f3ea6";
+  const html = '<img src="/api/media/' + id + '" /><p>Rated bore 50 mm.</p>' +
+    '<a href="/other/"><img src="/api/media/33b573a4-9f4b-4ee0-9118-a3880cddb305" /></a>' +
+    "<h2>Add Your Heading Text Here</h2><h3><strong>Add your heading tags here</strong></h3>";
+  assert.equal(pagePhotoId(html), id);
+  assert.equal(normalizeLocationBody(html, "Chennai"), "<p>Rated bore 50 mm.</p>");
+});
+
+test("export media cleanup leaves the surrounding article and real headings intact", () => {
+  const html = '<h2>Specifications</h2><video src="movie.mp4"></video><iframe src="clip"></iframe><p>inquiry now</p><p>Stroke 80 mm.</p>';
+  assert.equal(cleanPageMedia(html), "<h2>Specifications</h2><p>Stroke 80 mm.</p>");
+});
 
 function productForm(overrides: Record<string, string> = {}) {
   const values: Record<string, string> = {
@@ -202,4 +220,60 @@ test("blog excerpts accept long imported copy", () => {
   data.set("status", "published");
   const parsed = parseResource("posts", readFormData("posts", data));
   assert.ok(String(parsed.excerpt).length > 2_000);
+});
+
+test("50 Ton summary keeps one introduction and moves mechanism details to Overview", () => {
+  const title = "Worm Gear Screw Jack 50 Ton";
+  const intro = title + " from Jyoti Hydraulic is a mechanical lifting product for industrial applications requiring controlled movement of heavy loads.";
+  const detail = "A worm gear and screw mechanism converts rotary input into linear travel, supporting lifting, lowering and positioning within a properly engineered assembly.";
+  const overview = "<h2>" + title + "</h2>\n\t<p>The " + intro.replace(title, "<strong>" + title + "</strong>") + " " + detail + "</p><p>Check the required travel.</p>";
+  const saved = readProductScalars(productForm({title, summary: intro + " " + detail, overview}));
+  assert.equal(saved.summary, intro);
+  assert.equal(saved.overview, "<p>" + detail + "</p><p>Check the required travel.</p>");
+  const again = readProductScalars(productForm({title, summary: saved.summary, overview: saved.overview}));
+  assert.equal(again.overview, saved.overview);
+  assert.equal(again.summary, saved.summary);
+});
+
+test("a partial summary match cannot delete extra product specifications", () => {
+  const summary = "The jack provides controlled movement of heavy loads.";
+  const overview = "<p>" + summary + " Rated travel is 250 mm.</p>";
+  assert.equal(readProductScalars(productForm({summary, overview})).overview, overview);
+});
+
+test("WordPress article excerpts move only a complete opening sentence and preserve detail", () => {
+  const first = "Jyoti Hydraulic manufactures cylinders for industrial lifting equipment.";
+  const detail = "The standard bore is 50 mm. ".repeat(100);
+  const heading = "<h2>Cylinder Manufacturers in India\n</h2>";
+  const html = heading + "<p><strong>Jyoti Hydraulic</strong>" + first.slice(15) + " " + detail + "</p>";
+  const summary = ("Cylinder Manufacturers in India " + first + " " + detail).slice(0, 1999) + "\u2026";
+  const result = productCopy("Cylinders", summary, html);
+  assert.equal(result.summary, first);
+  assert.equal(result.overview, heading + "<p>" + detail + "</p>");
+  assert.deepEqual(productCopy("Cylinders", result.summary, result.overview), result);
+});
+
+test("an independent summary and links survive product cleanup", () => {
+  const overview = '<p>See the <a href="/catalogue/">catalogue</a> for dimensions.</p>';
+  const summary = "Special tooling is available for this assembly. Please specify travel.";
+  assert.deepEqual(productCopy("Jacks", summary, overview), { summary, overview });
+});
+
+test("export contact cleanup preserves delivery and product wording from WordPress", () => {
+  const details = "<ul><li>Wide delivery: Dhaka and Khulna</li></ul>";
+  const pitch = "<h3>Contact the Best Screw Jack Manufacturer in Bangladesh</h3>";
+  const copy = "We supply screw jacks in Bangladesh.";
+  const result = normalizeExportBody(details + pitch + "<p>" + copy + " Contact us today for a free quote.</p>", "Bangladesh", "Screw Jack");
+  assert.equal(result, details + "<p>" + copy + "</p>");
+});
+
+test("export cleanup keeps local details and removes duplicated headings and closing pitch", () => {
+  const body = "<p>Single-acting cylinders for Dhaka.</p><h3>Applications</h3><ul><li>Marine equipment</li></ul>";
+  const input = "<h2>Hydraulic Cylinder Manufacturer in Bangladesh</h2> <h3>Trusted Hydraulic Cylinder suppliers for Bangladesh</h3>" + body +
+    "<h3>Contact the Best Hydraulic Cylinder suppliers for Bangladesh</h3><p>Contact us today for a free quote.</p>";
+  const clean = (html: string) => normalizeExportBody(html, "Bangladesh", "Hydraulic Cylinder");
+  assert.equal(clean(input), body);
+  assert.equal(clean(body), body);
+  const technical = body + "<h3>Contact requirements for Hydraulic Cylinder in Bangladesh</h3><p>For a quote specify the 50 mm bore.</p>";
+  assert.equal(clean(technical), technical);
 });

@@ -11,12 +11,14 @@ export const ProductImageNameContext = createContext("");
 export function MediaPicker({
   name,
   multiple = false,
+  imagesOnly = false,
   initialIds,
   known,
   onChange,
 }: {
   name: string;
   multiple?: boolean;
+  imagesOnly?: boolean;
   initialIds?: string[];
   known: MediaItem[];
   onChange?: (ids: string[]) => void;
@@ -101,6 +103,10 @@ export function MediaPicker({
 
   async function upload(files: FileList | null) {
     if (!files?.length) return;
+    if (imagesOnly && Array.from(files).some(file => !isImageMimeType(file.type))) {
+      setError("Choose an image file.");
+      return;
+    }
     setUploading(true);
     setError("");
     const body = new FormData();
@@ -128,7 +134,7 @@ export function MediaPicker({
     }
   }
 
-  const selected = ids.map((id) => items.find((item) => item.id === id) ?? { id, url: "", filename: "Missing file", alt: "", mimeType: "" });
+  const selected = ids.map((id) => items.find((item) => item.id === id) ?? { id, url: "", filename: imagesOnly && /^(?:https?:|\/)/i.test(id) ? "Imported image" : "Missing file", alt: "", mimeType: "" });
 
   return (
     <div className="min-w-0">
@@ -136,7 +142,10 @@ export function MediaPicker({
       <ul className="mb-2 space-y-2">
         {selected.map((item, index) => (
           <li key={`${item.id}-${index}`} className="flex min-w-0 items-center gap-3 overflow-hidden rounded-md border border-line bg-white p-2">
-            {isImageMimeType(item.mimeType) && item.url ? (
+            {imagesOnly && !item.mimeType && /^(?:https?:\/\/|\/(?!\/))/i.test(item.id) ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={item.id} alt="" className="h-14 w-14 shrink-0 rounded object-contain" />
+            ) : isImageMimeType(item.mimeType) && item.url ? (
               // Admin previews are local or R2 URLs that are not worth optimizing here.
               // eslint-disable-next-line @next/next/no-img-element
               <img src={mediaDeliveryUrl(item)} alt="" className="h-14 w-14 shrink-0 rounded object-cover" />
@@ -259,7 +268,7 @@ export function MediaPicker({
                 <input
                   className="sr-only"
                   type="file"
-                  accept={ADMIN_UPLOAD_ACCEPT}
+                  accept={imagesOnly ? "image/jpeg,image/png,image/webp,image/gif,image/svg+xml" : ADMIN_UPLOAD_ACCEPT}
                   multiple={multiple}
                   disabled={uploading}
                   onChange={(event) => {
@@ -271,7 +280,7 @@ export function MediaPicker({
             </div>
             {error ? <p className="px-4 pt-3 text-sm text-signal">{error}</p> : null}
             <ul className="grid flex-1 grid-cols-2 gap-3 overflow-y-auto p-4 sm:grid-cols-4">
-              {results.map((item) => (
+              {results.filter(item => !imagesOnly || isImageMimeType(item.mimeType)).map((item) => (
                 <li key={item.id}>
                   <button type="button" className="w-full rounded-md border border-line p-2 text-left hover:border-navy" onClick={() => choose(item)}>
                     {isImageMimeType(item.mimeType) ? (

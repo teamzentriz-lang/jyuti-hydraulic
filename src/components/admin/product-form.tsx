@@ -30,7 +30,7 @@ import type { ProductSpecRow } from "@/db/schema";
 import { FormDraftGuard } from "@/components/admin/form-draft-guard";
 import {
   normalizeProductEditorHtml,
-  normalizeProductSummary,
+  productCopy,
 } from "@/lib/cms/product-article";
 
 function asText(value: unknown) {
@@ -103,9 +103,12 @@ export function ProductForm({
   const preview = publicPath(path);
   const defaultMetaTitle =
     asText(initial.seoTitle).trim() || title || asText(initial.title);
+  const originalOverview = asText(initial.overview) || asText(initial.body) || asText(initial.richContent);
+  const copy = productCopy(asText(initial.title), asText(initial.summary),
+    normalizeProductEditorHtml(originalOverview), originalOverview);
   const defaultMetaDescription =
     asText(initial.seoDescription).trim() ||
-    normalizeProductSummary(asText(initial.summary));
+    copy.summary;
   const defaultCanonicalUrl =
     asText(initial.canonicalUrl).trim() ||
     (preview ? `${siteOrigin()}${preview}` : "");
@@ -345,19 +348,16 @@ export function ProductForm({
                     className={inputClass}
                     name="summary"
                     rows={3}
-                    defaultValue={normalizeProductSummary(asText(initial.summary))}
+                    defaultValue={copy.summary}
                   />
+                  <span className={helpClass}>Use one short introduction. Start the Overview with additional details.</span>
                 </label>
                 <div>
                   <span className={labelClass}>Product description (Overview tab)</span>
                   <RichTextEditor
                     name="overview"
                     media={media}
-                    defaultValue={normalizeProductEditorHtml(
-                      asText(initial.overview) ||
-                        asText(initial.body) ||
-                        asText(initial.richContent),
-                    )}
+                    defaultValue={copy.overview}
                   />
                   <span className={helpClass}>
                     Add narrative product content here. Specification tables

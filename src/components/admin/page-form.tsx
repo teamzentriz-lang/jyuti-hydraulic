@@ -12,6 +12,8 @@ import type { MediaItem } from "@/lib/cms/queries";
 import { mergePageInitial } from "@/lib/cms/page-form-defaults";
 import { normalizeSlug, publicPath, siteOrigin } from "@/lib/paths";
 import { FormDraftGuard } from "@/components/admin/form-draft-guard";
+import { AboutEditor } from "./about-editor";
+import { isAboutPath, parseAbout, type AboutContent } from "@/lib/cms/about";
 
 function asText(value: unknown) {
   return value == null ? "" : String(value);
@@ -52,6 +54,9 @@ export function PageForm({
   const [slug, setSlug] = useState(asText(values.slug));
   const [path, setPath] = useState(asText(values.path));
   const preview = publicPath(path);
+  const about = isAboutPath(path)
+    ? (initial.about as AboutContent | undefined) ?? parseAbout(asText(values.body))
+    : null;
 
   return (
     <form ref={formRef} action={action} className="space-y-6">
@@ -133,14 +138,20 @@ export function PageForm({
                   <span className={labelClass}>Featured image</span>
                   <MediaPicker name="featuredImageId" initialIds={asText(values.featuredImageId) ? [asText(values.featuredImageId)] : []} known={media} />
                 </div>
-                <div className="md:col-span-2">
-                  <span className={labelClass}>Hero image</span>
-                  <MediaPicker name="heroMediaId" initialIds={asText(values.heroMediaId) ? [asText(values.heroMediaId)] : []} known={media} />
-                </div>
-                <div className="md:col-span-2">
-                  <span className={labelClass}>Body</span>
-                  <RichTextEditor name="body" defaultValue={asText(values.body)} />
-                </div>
+                {about ? (
+                  <AboutEditor initial={about} media={media} />
+                ) : (
+                  <>
+                    <div className="md:col-span-2">
+                      <span className={labelClass}>Hero image</span>
+                      <MediaPicker name="heroMediaId" initialIds={asText(values.heroMediaId) ? [asText(values.heroMediaId)] : []} known={media} />
+                    </div>
+                    <div className="md:col-span-2">
+                      <span className={labelClass}>Body</span>
+                      <RichTextEditor name="body" defaultValue={asText(values.body)} />
+                    </div>
+                  </>
+                )}
               </section>
             ),
           },

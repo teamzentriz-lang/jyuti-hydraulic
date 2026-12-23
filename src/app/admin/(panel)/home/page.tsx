@@ -1,6 +1,6 @@
 import { Notice, PageHeader } from "@/components/admin/page-header";
 import { HomeForm } from "@/components/admin/singleton-forms";
-import { getHome, mediaItems, relationOptions } from "@/lib/cms/queries";
+import { getHome, homeProductOptions, mediaItems } from "@/lib/cms/queries";
 import { requireUser } from "@/lib/auth";
 import { requirePermission } from "@/lib/authorization";
 
@@ -10,7 +10,7 @@ export default async function HomeEditorPage({ searchParams }: { searchParams: P
   const home = await getHome();
   const [media, products] = await Promise.all([
     mediaItems([...home.heroMediaIds, home.aboutMediaId].filter((id): id is string => Boolean(id))),
-    relationOptions("products"),
+    homeProductOptions(home.featuredProductIds),
   ]);
 
   return (

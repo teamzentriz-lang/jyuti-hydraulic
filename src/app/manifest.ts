@@ -12,16 +12,16 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#062d4f",
     icons: [
       {
-        src: "/brand/favicon.png",
+        src: "/brand/gears-192.png",
         sizes: "192x192",
         type: "image/png",
-        purpose: "maskable",
+        purpose: "any",
       },
       {
-        src: "/brand/favicon.png",
+        src: "/brand/favicon.png?v=gears",
         sizes: "512x512",
         type: "image/png",
-        purpose: "maskable",
+        purpose: "any",
       },
     ],
   };

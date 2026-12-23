@@ -14,6 +14,9 @@ import { isResourceKey, resources, type FieldDef } from "@/lib/cms/resources";
 import { convertInquiryToLeadAction } from "@/lib/cms/actions";
 import { primaryButtonClass, secondaryButtonClass } from "@/components/admin/styles";
 import { publicPath } from "@/lib/paths";
+import { aboutMediaIds, isAboutPath, parseAbout, savedAbout } from "@/lib/cms/about";
+import { getHome } from "@/lib/cms/queries";
+import { removeLegacyBlogEmbed } from "@/lib/cms/legacy-blog-embed";
 import { hasPermission, permissionForResource } from "@/lib/authorization";
 
 function mediaIds(record: Record<string, unknown>, fields: FieldDef[]) {
@@ -45,7 +48,14 @@ export default async function EditResourcePage({
   if (!record) notFound();
   const fields =
     key === "products" ? resources[key].fields : await fieldsFor(key, id, user);
-  const media = await mediaItems(mediaIds(record, fields));
+  const ids = mediaIds(record, fields);
+  if (key === "pages" && isAboutPath(record.path)) {
+    const about = savedAbout(record.customContent)
+      ?? parseAbout(removeLegacyBlogEmbed(String(record.body ?? "")).trim() || (await getHome()).aboutBody);
+    record.about = about;
+    ids.push(...aboutMediaIds(about));
+  }
+  const media = await mediaItems(ids);
   const canEdit = hasPermission(user, permissionForResource(key));
 
   if (key === "products") {

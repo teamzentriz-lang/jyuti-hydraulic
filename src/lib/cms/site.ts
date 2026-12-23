@@ -1,3 +1,4 @@
+import { loadCatalogueTree } from "./catalogue-tree";
 import { cache } from "react";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -24,7 +25,7 @@ import {
   type PublishedContent,
 } from "@/lib/cms/published-content";
 import {
-  buildCatalogNavItems,
+  applyDropdownLabels,
   buildProductsDropdownNav,
   dedupeNavRoots,
   mergeProductsNavChildren,
@@ -38,6 +39,7 @@ export type { PublishedContent };
 export type NavItem = {
   id: string;
   label: string;
+  customLabel?: boolean;
   href: string;
   openInNewTab: boolean;
   children: NavItem[];
@@ -186,11 +188,12 @@ export const getSite = cache(async (): Promise<SiteContext> => {
     .from(navLinks)
     .where(eq(navLinks.isActive, true))
     .orderBy(asc(navLinks.sortOrder));
-  const catalogNav = await buildCatalogNavItems(db);
+  const tree = await loadCatalogueTree(db);
+  const catalogNav = applyDropdownLabels(tree.nav, navRows);
   const headerNavTree = dedupeNavRoots(
     buildNavTree(navRows.filter((row) => row.location === "header")),
   );
-  const productsMenuNav = buildProductsDropdownNav(
+  const productsMenuNav = tree.hasCategories ? catalogNav : buildProductsDropdownNav(
     navRows,
     headerNavTree,
     catalogNav,
@@ -258,7 +261,7 @@ function fallbackHeaderNav(catalog: NavItem[]): NavItem[] {
   return [
     navItem("home", "Home", "/"),
     navItem("about", "About us", publicPath("about-us")),
-    navItem("products", "Products", catalog[0]?.href || "/products/", catalog),
+    navItem("products", "Products", "/products/", catalog),
     navItem("blogs", "Blogs", publicPath("blogs")),
     navItem("gallery", "Gallery", publicPath("gallery")),
     navItem("certificates", "Certificates", publicPath("certificates")),
@@ -271,7 +274,7 @@ function fallbackFooterNav(catalog: NavItem[]): NavItem[] {
   return [
     navItem("footer-home", "Home", "/"),
     navItem("footer-about", "About Us", publicPath("about-us")),
-    navItem("footer-products", "Products", catalog[0]?.href || "/products/"),
+    navItem("footer-products", "Products", "/products/"),
     navItem("footer-blogs", "Blogs", publicPath("blogs")),
     navItem("footer-contact", "Contact Us", publicPath("contact")),
     ...catalog

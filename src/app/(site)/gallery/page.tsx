@@ -3,11 +3,10 @@ import type { Metadata } from "next";
 import { AboutReveal } from "@/components/site/about-reveal";
 import { contentMetadata } from "@/components/site/content-view";
 import { GalleryGrid, type GalleryCard } from "@/components/site/gallery-grid";
-import { galleryVideosFromCms, GalleryVideos } from "@/components/site/gallery-videos";
 import { galleryForSite, getSettings } from "@/lib/cms/queries";
 import { resolvePublishedContentByPath } from "@/lib/cms/published-content";
 import { getSite } from "@/lib/cms/site";
-import { isVideoMimeType } from "@/lib/media-upload";
+import { isImageMimeType } from "@/lib/media-upload";
 import { mediaDeliveryUrl } from "@/lib/media-url";
 import { siteOrigin } from "@/lib/paths";
 
@@ -27,10 +26,9 @@ async function defaultMetadata(): Promise<Metadata> {
 }
 
 export default async function GalleryPage() {
-  const [items, page, videos] = await Promise.all([
+  const [items, page] = await Promise.all([
     galleryForSite(),
     resolvePublishedContentByPath("gallery"),
-    galleryVideosFromCms(),
   ]);
   const rawSummary = page?.summary?.trim() ?? "";
   const summary =
@@ -39,18 +37,15 @@ export default async function GalleryPage() {
     /[.!?]/.test(rawSummary)
       ? rawSummary
       : "A closer look at our manufacturing capabilities, hydraulic systems, installations and engineering work.";
-  const cards: GalleryCard[] = items.map((item) => ({
-    id: item.id,
-    title: item.title,
-    caption: item.caption,
-    src: item.media ? mediaDeliveryUrl(item.media) : null,
-    kind: !item.media
-      ? "empty"
-      : isVideoMimeType(item.media.mimeType)
-        ? "video"
-        : "image",
-  }));
-  const hasContent = cards.length > 0 || videos.length > 0;
+  const cards: GalleryCard[] = items.flatMap((item) => {
+    if (!item.media || !isImageMimeType(item.media.mimeType)) return [];
+    return [{
+      id: item.id,
+      title: item.title,
+      caption: item.caption,
+      src: mediaDeliveryUrl(item.media),
+    }];
+  });
 
   return (
     <main className="listing-page gallery-page motion-page">
@@ -67,15 +62,10 @@ export default async function GalleryPage() {
         </div>
       </div>
       <div className="site-container media-library">
-        <GalleryVideos videos={videos} />
-        <a href="/video/">View video gallery</a>
-
         <div className="media-library__heading about-in">
           <div>
             <p className="section-label">Manufacturing &amp; installations</p>
-            <h2>
-              {videos.length ? "Images" : "Built with Precision. Proven in Industry."}
-            </h2>
+            <h2>Photo Gallery</h2>
           </div>
           <p>
             Every image represents the people, processes and engineering behind
@@ -84,16 +74,9 @@ export default async function GalleryPage() {
         </div>
         {cards.length ? (
           <GalleryGrid items={cards} />
-        ) : !hasContent ? (
-          <div className="cms-empty-state">
-            <span>Gallery</span>
-            <h2>Your project gallery is ready</h2>
-            <p>
-              Add images or videos from Admin → Gallery. They will automatically
-              appear in this professional layout.
-            </p>
-          </div>
-        ) : null}
+        ) : (
+          <p>No photos are currently published.</p>
+        )}
       </div>
     </main>
   );

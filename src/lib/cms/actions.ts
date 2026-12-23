@@ -1,6 +1,7 @@
 "use server";
 
 import { randomUUID } from "crypto";
+import { pagePhotoId } from "./page-photos";
 import { and, eq, getTableColumns, lte, sql, type AnyColumn } from "drizzle-orm";
 import type { AnyPgTable } from "drizzle-orm/pg-core";
 import { revalidatePath } from "next/cache";
@@ -56,7 +57,8 @@ import {
   permissionForResource,
   requirePermission,
 } from "@/lib/authorization";
-import { getRecord, tables } from "@/lib/cms/queries";
+import { getRecord, mediaItems, tables } from "@/lib/cms/queries";
+import { isAboutPath, aboutMediaIds, readAbout } from "@/lib/cms/about";
 import {
   saveProductCategoryAssignments,
   saveProductPayload,
@@ -95,6 +97,8 @@ const routeKinds = {
 } as const;
 
 const virtualFields = new Set([
+  "pagePhotoId",
+  "manualProducts", "categoryProductIds", "dropdownLabel",
   "galleryMediaIds",
   "relatedProductIds",
   "password",
@@ -298,6 +302,21 @@ export async function saveResourceAction(
 
     const db = getDb();
     const id = existingId || randomUUID();
+    if (resource === "pages" && isAboutPath(row.path) && formData.has("about.welcomeTitle")) {
+      const about = readAbout(formData);
+      const ids = new Set(aboutMediaIds(about));
+      const images = await mediaItems([...ids]);
+      if (images.length !== ids.size || images.some(file => !file.mimeType.startsWith("image/"))) {
+        throw new CmsError("Choose valid images for About Us.");
+      }
+      // Retain the imported HTML, original hero and unrelated custom fields.
+      delete row.body;
+      delete row.heroMediaId;
+      const custom = { about };
+      row.customContent = existingId
+        ? sql`"custom_content" || ${JSON.stringify(custom)}::jsonb`
+        : custom;
+    }
     const table = tables[resource] as AnyPgTable;
     const idColumn = getTableColumns(table).id as AnyColumn | undefined;
     if (!idColumn) throw new CmsError("This record cannot be saved.");
@@ -312,6 +331,16 @@ export async function saveResourceAction(
         .limit(1);
       const path = (existing as { path?: unknown } | undefined)?.path;
       previousPath = typeof path === "string" ? path : undefined;
+      if ((resource === "locations" || resource === "exports") && !formData.has("pagePhotoId")) {
+        data.pagePhotoId = pagePhotoId(String((existing as { body?: string })?.body ?? ""));
+      }
+    }
+
+    if ((resource === "locations" || resource === "exports") && data.pagePhotoId) {
+      const photoId = z.uuid().parse(data.pagePhotoId);
+      const [photo] = await db.select({ mime: media.mimeType }).from(media).where(eq(media.id, photoId));
+      if (!photo?.mime.startsWith("image/")) throw new CmsError("Choose an image for the page photo.");
+      row.body = `<img src="/api/media/${photoId}" alt="" />${row.body ?? ""}`;
     }
 
     await db.transaction(async (tx) => {
@@ -338,6 +367,21 @@ export async function saveResourceAction(
       }
 
       if (resource === "product-categories") {
+        // A display-only save must never rewrite the existing route or slug.
+        if (existingId && formData.get("editCategoryUrl") !== "on") {
+          delete row.slug;
+          row.path = previousPath;
+        }
+        const config: Record<string, unknown> = {};
+        if (formData.has("dropdownLabel")) config.dropdownLabel = data.dropdownLabel;
+        if (formData.has("categoryProductIds")) {
+          config.productIds = data.manualProducts ? [...new Set(data.categoryProductIds as string[])] : null;
+        }
+        if (Object.keys(config).length) {
+          row.listingConfig = existingId
+            ? sql`${productCategories.listingConfig} || ${JSON.stringify(config)}::jsonb`
+            : config;
+        }
         await assertNoParentCycle(
           tx,
           productCategories,
@@ -510,10 +554,11 @@ export async function saveResourceAction(
     if (resource === "redirects" && typeof row.fromPath === "string") {
       publicPaths.push(normalizePath(row.fromPath));
     }
-    revalidatePublicSite(publicPaths);
+    revalidatePublicSite(resource === "products" || resource === "product-categories" ? [] : publicPaths);
     revalidatePath("/admin");
     redirect(`${adminHref(resource, id)}?saved=1`);
   } catch (error) {
+    unstable_rethrow(error);
     return { error: toCmsMessage(error) };
   }
 }
@@ -782,7 +827,7 @@ export async function deleteResourceAction(formData: FormData) {
     redirect(`${adminHref(resource, id)}?error=${encodeURIComponent(message)}`);
   }
 
-  revalidatePublicSite(deletedPath ? [deletedPath] : []);
+  revalidatePublicSite(resource !== "products" && resource !== "product-categories" && deletedPath ? [deletedPath] : []);
   revalidatePath("/admin");
   redirect(adminHref(resource));
 }
@@ -1376,10 +1421,10 @@ export async function saveHomeAction(
 
     revalidatePublicSite();
     revalidatePath("/admin/home");
-    redirect("/admin/home/?saved=1");
   } catch (error) {
     return { error: toCmsMessage(error) };
   }
+  redirect("/admin/home/?saved=1");
 }
 
 export async function loginAction(

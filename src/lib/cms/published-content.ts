@@ -1,4 +1,6 @@
-import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { loadCatalogueTree } from "./catalogue-tree";
+import { isAboutPath, savedAbout, type AboutContent } from "./about";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { classifyDatabaseError } from "@/db/errors";
 import {
@@ -8,7 +10,6 @@ import {
   pages,
   posts,
   productCategories,
-  productCategoryAssignments,
   productImages,
   products,
   routes,
@@ -20,10 +21,12 @@ import {
   loadProductPayload,
   type PageSectionPayload,
 } from "@/lib/cms/entity-data";
-import { mediaItems, type MediaItem } from "@/lib/cms/queries";
+import { mediaItems, originalProductPhotos, type MediaItem } from "@/lib/cms/queries";
+import { pagePhotoId } from "./page-photos";
 import { mediaDeliveryUrl } from "@/lib/media-url";
 import {
   normalizeLocationBody,
+  normalizeExportBody,
   removeLegacyBlogEmbed,
 } from "@/lib/cms/product-article";
 import { removeLegacyProductListing } from "@/lib/cms/legacy-product-listing";
@@ -91,6 +94,7 @@ export type PublishedContent = {
   twitterImage?: MediaItem | null;
   body: string;
   summary?: string;
+  about?: AboutContent;
   brand?: string | null;
   modelNumber?: string | null;
   stock?: string | null;
@@ -277,9 +281,8 @@ function productDetailBlocks(row: typeof products.$inferSelect): DetailBlock[] {
 }
 
 async function categoryProductCards(db: Db, categoryId: string) {
-  const [assignmentTable] = await db.execute<{ tableName: string | null }>(
-    sql`select to_regclass('public.product_category_assignments') as "tableName"`,
-  );
+  const ids = (await loadCatalogueTree(db)).productIds.get(categoryId) ?? [];
+  if (!ids.length) return [];
   const fields = {
     id: products.id,
     title: products.title,
@@ -288,39 +291,9 @@ async function categoryProductCards(db: Db, categoryId: string) {
     featuredImageId: products.featuredImageId,
     thumbnailId: products.thumbnailId,
   };
-  const productRows = assignmentTable?.tableName
-    ? await db
-        .selectDistinct(fields)
-        .from(products)
-        .leftJoin(
-          productCategoryAssignments,
-          eq(productCategoryAssignments.productId, products.id),
-        )
-        .where(
-          and(
-            or(
-              eq(products.categoryId, categoryId),
-              eq(products.subCategoryId, categoryId),
-              eq(productCategoryAssignments.categoryId, categoryId),
-            ),
-            eq(products.status, "published"),
-          ),
-        )
-        .orderBy(asc(products.sortOrder), asc(products.title))
-    : await db
-        .select(fields)
-        .from(products)
-        .where(
-          and(
-            or(
-              eq(products.categoryId, categoryId),
-              eq(products.subCategoryId, categoryId),
-            ),
-            eq(products.status, "published"),
-          ),
-        )
-        .orderBy(asc(products.sortOrder), asc(products.title));
-
+  const productRows = await db.select(fields).from(products)
+    .where(and(inArray(products.id, ids), eq(products.status, "published")));
+  productRows.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
   if (!productRows.length) return [];
 
   const directMedia = await mediaItems(
@@ -364,6 +337,7 @@ async function categoryProductCards(db: Db, categoryId: string) {
     }
   }
 
+  const originals = await originalProductPhotos(productRows.map(row => row.path));
   return productRows.map((row) => {
     const directImage = directMediaById.get(
       row.thumbnailId || row.featuredImageId || "",
@@ -371,7 +345,7 @@ async function categoryProductCards(db: Db, categoryId: string) {
     const galleryImage = imageByProduct.get(row.id);
     const imageUrl = directImage
       ? mediaDeliveryUrl(directImage)
-      : (galleryImage?.url ?? null);
+      : (galleryImage?.url ?? (originals.has(row.path) ? mediaDeliveryUrl(originals.get(row.path)!) : null));
     const imageAlt = (directImage ? directImage.alt : galleryImage?.alt) || row.title;
     return {
       id: row.id,
@@ -527,6 +501,7 @@ export async function buildPublishedContent(
       robotsIndex: row.robotsIndex,
       robotsFollow: row.robotsFollow,
       body: removeLegacyBlogEmbed(row.body),
+      about: isAboutPath(row.path) ? savedAbout(row.customContent) : undefined,
       summary: row.excerpt || row.shortDescription || undefined,
       hero,
       sections,
@@ -596,6 +571,7 @@ export async function buildPublishedContent(
       optionalMedia(row.ogImageId),
       optionalMedia(row.twitterImageId),
     ]);
+    const { branches } = await loadCatalogueTree(db);
     const childCategoryRows = await db
       .select({
         id: productCategories.id,
@@ -622,7 +598,7 @@ export async function buildPublishedContent(
     );
     const childMediaById = new Map(childMedia.map((item) => [item.id, item]));
     const childCategories = await Promise.all(
-      childCategoryRows.map(async ({ imageId, thumbnailId, ...item }) => {
+      childCategoryRows.filter(child => branches.has(child.id)).map(async ({ imageId, thumbnailId, ...item }) => {
         const categoryImage =
           childMediaById.get(thumbnailId || imageId || "") ?? null;
         if (categoryImage) return { ...item, image: categoryImage };
@@ -675,7 +651,7 @@ export async function buildPublishedContent(
       image,
       childCategories,
       categoryProducts: await categoryProductCards(db, row.id),
-      filterCategories,
+      filterCategories: filterCategories.filter(category => branches.has(category.id)),
       faqs: (await loadContentFaqs("category", row.id))
         .filter(
           (item) =>
@@ -766,11 +742,13 @@ export async function buildPublishedContent(
     const primaryProductImage = primaryProductImageId
       ? (await mediaItems([primaryProductImageId]))[0]
       : null;
-    const productGallery =
-      primaryProductImage &&
-      !extras.gallery.some((item) => item.id === primaryProductImage.id)
-        ? [primaryProductImage, ...extras.gallery]
-        : extras.gallery;
+    const productGallery = [primaryProductImage, ...extras.gallery]
+      .filter((item): item is MediaItem => !!item && item.mimeType.startsWith("image/"))
+      .filter((item, index, all) => all.findIndex(other => other.id === item.id) === index);
+    if (!productGallery.length) {
+      const photo = (await originalProductPhotos([row.path])).get(row.path);
+      if (photo) productGallery.push({ ...photo, alt: row.title });
+    }
     const [parentCategory] = row.categoryId
       ? await db
           .select({
@@ -838,7 +816,7 @@ export async function buildPublishedContent(
       .where(eq(locationPages.id, entityId))
       .limit(1);
     if (!row || row.status !== "published") return null;
-    const productImage = await relatedProductImage(db, row.productId);
+    const productImage = await pageProductImage(db, row);
     return {
       kind,
       path: row.path,
@@ -868,7 +846,7 @@ export async function buildPublishedContent(
       .where(eq(exportPages.id, entityId))
       .limit(1);
     if (!row || row.status !== "published") return null;
-    const productImage = await relatedProductImage(db, row.productId);
+    const productImage = await pageProductImage(db, row);
     return {
       kind,
       path: row.path,
@@ -886,7 +864,7 @@ export async function buildPublishedContent(
       twitterDescription: row.twitterDescription,
       twitterImage: await optionalMedia(row.twitterImageId),
       liveSocialMeta: row.sourceSocialMeta ?? undefined,
-      body: normalizeLocationBody(row.body, row.country),
+      body: normalizeExportBody(row.body, row.country, row.productLine ?? ""),
       image: productImage,
       meta: {
         country: row.country,
@@ -896,6 +874,13 @@ export async function buildPublishedContent(
   }
 
   return null;
+}
+
+async function pageProductImage(db: Db, row: { body: string; productId: string | null }) {
+  const photo = await optionalMedia(pagePhotoId(row.body));
+  if (photo?.mimeType.startsWith("image/")) return photo;
+  const fallback = await relatedProductImage(db, row.productId);
+  return fallback?.mimeType.startsWith("image/") ? fallback : null;
 }
 
 export async function resolvePublishedContentByPath(

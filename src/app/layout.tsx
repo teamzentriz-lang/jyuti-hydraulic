@@ -84,17 +84,27 @@ async function publicHeadHtml() {
   }
 }
 
+// The old production favicon is a full wordmark, stored separately from the logo.
+const legacyWordmarkId = "0c1f7bad-66bc-466d-bd39-9fee2f0223e0";
+const brandIcons = {
+  icon: [{ url: "/brand/gears-48.png", type: "image/png", sizes: "48x48" }],
+  shortcut: "/brand/gears-48.png",
+  apple: "/brand/gears-192.png",
+};
+
 export async function generateMetadata(): Promise<Metadata> {
   try {
     const [settings, header] = await Promise.all([
       getSettings(),
       getHeaderSettings(),
     ]);
-    const faviconId = header.faviconId || settings.faviconId;
+    // WordPress imports used the full logo as the site favicon.
+    const faviconId =
+      header.faviconId !== header.logoId && header.faviconId !== legacyWordmarkId
+        ? header.faviconId
+        : null;
     const favicon = faviconId ? (await mediaItems([faviconId]))[0] : null;
-    const faviconUrl = favicon
-      ? mediaDeliveryUrl(favicon)
-      : "/brand/favicon.png";
+    const faviconUrl = favicon && mediaDeliveryUrl(favicon);
 
     return {
       metadataBase: new URL(siteOrigin()),
@@ -108,11 +118,11 @@ export async function generateMetadata(): Promise<Metadata> {
         settings.shortDescription ||
         settings.footerText ||
         "Jyoti Hydraulic is a leading hydraulic machine manufacturer in Faridabad, India.",
-      icons: {
+      icons: faviconUrl ? {
         icon: [{ url: faviconUrl, type: favicon?.mimeType || "image/png" }],
         shortcut: faviconUrl,
         apple: faviconUrl,
-      },
+      } : brandIcons,
       authors: [{ name: settings.companyName, url: siteOrigin() }],
       openGraph: {
         type: "website",
@@ -129,13 +139,7 @@ export async function generateMetadata(): Promise<Metadata> {
       },
       description:
         "Jyoti Hydraulic is a leading hydraulic machine manufacturer in Faridabad, India, offering hydraulic cylinders, power packs and industrial solutions.",
-      icons: {
-        icon: [
-          { url: "/brand/favicon.png", type: "image/png", sizes: "1024x1024" },
-        ],
-        shortcut: "/brand/favicon.png",
-        apple: "/brand/favicon.png",
-      },
+      icons: brandIcons,
     };
   }
 }

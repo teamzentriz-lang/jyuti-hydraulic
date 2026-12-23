@@ -23,9 +23,11 @@ export function NewsletterForm() {
         type="email"
         name="email"
         required
+        id="footer-newsletter-email"
+        autoComplete="email"
+        inputMode="email"
         placeholder="Email address"
         aria-label="Email address"
-        suppressHydrationWarning
       />
       <button type="submit" disabled={pending}>
         {pending ? "Sending..." : "Subscribe"}

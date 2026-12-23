@@ -35,7 +35,7 @@ function aboutCopy(html: string) {
     .trim();
   const full =
     "Jyoti Hydraulic is committed to delivering advanced hydraulic solutions tailored to meet diverse industrial requirements. With a strong focus on quality, reliability, and customer satisfaction, we specialize in the design and manufacturing of a wide range of high-performance hydraulic components. Whether it's hydraulic cylinders, rotary joints, screw jacks, or other precision-engineered products, every solution we offer is built with innovation and attention to detail to ensure long-lasting performance and efficiency.";
-  return plain.length > full.length ? plain : full;
+  return plain || full;
 }
 
 const Arrow = () => <span aria-hidden>→</span>;
@@ -101,10 +101,16 @@ export async function HomeView() {
     ...home.heroMediaIds,
     ...(home.aboutMediaId ? [home.aboutMediaId] : []),
   ];
-  const [media, featured, showcases, posts, labels, videos] = await Promise.all([
+  const [media, displayProducts, posts, labels, videos] = await Promise.all([
     mediaItems(mediaIds),
-    featuredProductsForHome(home.featuredProductIds),
-    homePageCategoryShowcases(home.showcaseCategoryPaths ?? [], 6, 3),
+    featuredProductsForHome(home.featuredProductIds).then(async featured => {
+      if (featured.length) return featured;
+      const showcases = await homePageCategoryShowcases(home.showcaseCategoryPaths ?? [], 6, 3);
+      return showcases
+        .flatMap(section => section.products)
+        .filter((p, i, all) => all.findIndex(x => x.id === p.id) === i)
+        .slice(0, 8);
+    }),
     publishedPosts(3),
     getSiteLabels(),
     galleryVideosFromCms(),
@@ -122,11 +128,6 @@ export async function HomeView() {
       alt: suppliedAlt && suppliedAlt !== item.filename && !/\.(jpe?g|png|webp)$/i.test(suppliedAlt) ? suppliedAlt : fallback,
     };
   });
-  const products = showcases
-    .flatMap((section) => section.products)
-    .filter((p, i, all) => all.findIndex((x) => x.id === p.id) === i)
-    .slice(0, 8);
-  const displayProducts = products.length ? products : featured.slice(0, 8);
   const aboutImage = home.aboutMediaId
     ? mediaById.get(home.aboutMediaId)
     : null;
@@ -319,7 +320,6 @@ export async function HomeView() {
                 className="about-slide"
                 style={{ animationDelay: `${index * 80}ms` }}
               >
-                <CountUp value={String(index + 1)} pad={2} />
                 <h3>{item.title}</h3>
                 <p>{cleanPublicBody(item.body)}</p>
               </li>

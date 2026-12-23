@@ -1,4 +1,5 @@
 import { cleanPublicExcerpt } from "@/lib/cms/clean-copy";
+import { cleanPageMedia } from "./page-photos";
 import { removeLegacyBlogEmbed } from "@/lib/cms/legacy-blog-embed";
 
 export {
@@ -36,6 +37,45 @@ export function normalizeProductSummary(value: string) {
   const repeated = plain.match(/^(.{12,100}?[.!?])(?:\s+\1)+/i);
   if (repeated) plain = repeated[1];
   return cleanPublicExcerpt(plain, 320);
+}
+
+// WordPress stored the first 2,000 characters of the article as its summary.
+// Move one complete sentence to the summary only when the source confirms the overlap.
+function copyText(value: string) {
+  return value.replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&").replace(/\s+([.,!?])/g, "$1").replace(/\s+/g, " ").trim();
+}
+
+export function productCopy(title: string, summary: string, html: string, original = html) {
+  const raw = copyText(summary);
+  const body = html.trim().replace(/^<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>\s*/i,
+    (block, _level, heading) => copyText(heading) === title.trim() && !/<a\b/i.test(heading) ? "" : block);
+  const opening = body.match(/^((?:<h[1-6]\b[^>]*>(?:(?!<\/h[1-6]>)[\s\S])*<\/h[1-6]>\s*)*)(<p\b[^>]*>)([\s\S]*?)<\/p>\s*/i);
+  const source = copyText(original);
+  const excerpt = raw.replace(/\u2026$/, "").replace(/&[a-z]{1,2}$/i, "").replace(/ Our Blogs \d+ .{0,50}$/, "").trim();
+  if (source === "Over View Content - Optional" && raw.startsWith(title + " ")) {
+    const match = raw.slice(title.length + 1).match(/^(.{30,320}?[.!?])\s+(.+)$/);
+    if (match) {
+      const rest = match[2].replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      return { summary: match[1], overview: "<p>" + rest + "</p>" };
+    }
+  }
+  const paragraph = opening?.[3] ?? "";
+  const sentence = paragraph.match(/^([\s\S]*?[.!?])(?:\s+|$)/)?.[1] ?? "";
+  const first = copyText(sentence);
+  const imported = excerpt.length >= 40 && excerpt !== first && (source.includes(excerpt) ||
+    (excerpt.startsWith(title + " ") && source.includes(excerpt.slice(title.length + 1))));
+  const shortMatch = raw.length >= 40 && copyText(paragraph).replace(/^The /i, "") === raw.replace(/^The /i, "");
+  if (opening && (imported || shortMatch) && first.length >= 30 && first.length <= 320 &&
+      !/<(?!\/?(?:strong|b|em|i)\b)/i.test(sentence) &&
+      (sentence.match(/<\w/g) ?? []).length === (sentence.match(/<\//g) ?? []).length) {
+    const remaining = paragraph.slice(sentence.length).trimStart();
+    const overview = opening[1] + (remaining ? opening[2] + remaining + "</p>" : "") + body.slice(opening[0].length);
+    return { summary: raw.startsWith(first.slice(4)) && /^The /i.test(first) ? first.slice(4) : first, overview: overview.trim() };
+  }
+  // Keep independent CMS text intact, including long copy without an article.
+  const repeated = raw.match(/^(.{12,100}?[.!?])(?:\s+\1)+$/i);
+  return { summary: repeated ? repeated[1] : raw, overview: body };
 }
 
 export function removeLeadingSummaryHtml(html: string, summary: string) {
@@ -120,7 +160,7 @@ function stripLocationBodyChrome(html: string) {
  * manually corrected, and remove imported blog-card / mid-body image markup.
  */
 export function normalizeLocationBody(html: string, locationName: string) {
-  const cleaned = stripLocationBodyChrome(html);
+  const cleaned = stripLocationBodyChrome(cleanPageMedia(html));
   const location = locationName.trim();
   if (!location) return cleaned;
   const area = location.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -130,6 +170,39 @@ export function normalizeLocationBody(html: string, locationName: string) {
     .replace(localFactory, `suppliers for ${location}`)
     .replace(/<li\b[^>]*>(?:(?!<\/li>)[\s\S])*?(?:wide delivery:|strong logistics network)(?:(?!<\/li>)[\s\S])*?<\/li>/gi, "")
     .replace(/we guarantee quality, fast delivery, and complete support/gi, "contact our Faridabad team to confirm specifications, delivery and support");
+}
+
+/** Remove the imported export banner and final pitch duplicated by the page layout. */
+export function normalizeExportBody(html: string, country: string, productLine: string) {
+  // Keep the WordPress wording. City-specific replacements and delivery
+  // filters do not apply to export markets.
+  let body = cleanPageMedia(removeLegacyBlogEmbed(html));
+  if (!country.trim() || !productLine.trim()) return body;
+  const topics = ["suppliers for", "manufacturer in", "manufacturers in", "manufacturers & suppliers in"]
+    .map(phrase => plainContent(productLine + " " + phrase + " " + country));
+  for (let i = 0; i < 2; i++) {
+    const heading = body.match(/^<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>\s*/i);
+    if (!heading || /<a\b/i.test(heading[2]) ||
+        !topics.includes(plainContent(copyText(heading[2])).replace(/^(trusted|leading) /, ""))) break;
+    body = body.slice(heading[0].length);
+  }
+  const last = body.match(/<h([1-6])\b[^>]*>((?:(?!<\/h[1-6]>)[\s\S])*)<\/h\1>\s*<p\b[^>]*>((?:(?!<\/p>)[\s\S])*)<\/p>$/i);
+  if (last) {
+    const heading = plainContent(last[2]);
+    const pitch = plainContent(last[3]);
+    if (/^(contact|connect with) /.test(heading) && heading.includes(plainContent(productLine))
+      && heading.includes(plainContent(country)) && /\b(?:contact us|reach out|get in touch|quote|quotation|consultation|call us)\b/.test(pitch)
+      && !/\d|<(?:a|code)\b/i.test(last[3])) {
+      const remaining = last[3].replace(
+        /(^|[.!?](?:\s+|<br\s*\/?>))(?:contact us (?:today|now) for|reach out to us today|get in touch with (?:us today|our team today))\b(?:[^<>.!?]|<strong>[^<>.!?]*<\/strong>)*[.!?]/gi,
+        "$1",
+      ).trim();
+      if (remaining !== last[3].trim()) {
+        body = body.slice(0, last.index).trim() + (remaining ? "<p>" + remaining + "</p>" : "");
+      }
+    }
+  }
+  return body;
 }
 
 export function normalizeSeoDescription(value: string | null | undefined) {

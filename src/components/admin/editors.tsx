@@ -84,20 +84,26 @@ export function RelationManyField({
   name,
   options,
   initialIds,
+  maxItems,
+  listing = false,
 }: {
   name: string;
-  options: { value: string; label: string }[];
+  options: { value: string; label: string; disabled?: boolean }[];
   initialIds: string[];
+  maxItems?: number;
+  listing?: boolean;
 }) {
+  const searchLabel = listing && name !== "categoryProductIds" ? "Search categories and products" : "Search products";
   const [ids, setIds] = useState(initialIds);
+  const full = maxItems !== undefined && ids.length >= maxItems;
   const [query, setQuery] = useState("");
   const selected = ids.map((id) => options.find((option) => option.value === id)?.label ?? "Missing record");
   const matches = useMemo(
     () =>
       options
-        .filter((option) => !ids.includes(option.value) && option.label.toLowerCase().includes(query.trim().toLowerCase()))
-        .slice(0, 8),
-    [ids, options, query],
+        .filter((option) => !option.disabled && !ids.includes(option.value) && option.label.toLowerCase().includes(query.trim().toLowerCase()))
+        .slice(0, maxItems || listing ? options.length : 8),
+    [ids, options, query, maxItems, listing],
   );
 
   function move(index: number, direction: -1 | 1) {
@@ -115,15 +121,22 @@ export function RelationManyField({
   return (
     <div>
       <input type="hidden" name={name} value={JSON.stringify(ids)} />
+      {maxItems && <p className="mb-2 text-sm font-semibold text-navy" aria-live="polite">
+        {ids.length} of {maxItems} selected{full ? " — remove a product to add another." : ""}
+      </p>}
       <ul className="mb-2 space-y-1">
         {selected.map((label, index) => (
           <li key={ids[index]} className="flex items-center justify-between gap-2 rounded-md border border-line bg-white px-3 py-2 text-sm">
-            <span>{label}</span>
-            <span className="flex gap-2">
-              <button type="button" className="text-xs font-semibold text-navy" onClick={() => move(index, -1)}>
+            <span className="min-w-0 break-words">{(maxItems || listing) && <strong>{index + 1}. </strong>}{label}</span>
+            <span className="flex shrink-0 gap-2">
+              {listing && index > 1 && (
+                <button type="button" className="text-xs font-semibold text-navy"
+                  onClick={() => setIds([ids[index], ...ids.filter((_, i) => i !== index)])}>First</button>
+              )}
+              <button type="button" disabled={index === 0} aria-label={`Move ${label} up`} className="text-xs font-semibold text-navy disabled:opacity-35" onClick={() => move(index, -1)}>
                 Up
               </button>
-              <button type="button" className="text-xs font-semibold text-navy" onClick={() => move(index, 1)}>
+              <button type="button" disabled={index === ids.length - 1} aria-label={`Move ${label} down`} className="text-xs font-semibold text-navy disabled:opacity-35" onClick={() => move(index, 1)}>
                 Down
               </button>
               <button type="button" className="text-xs font-semibold text-signal" onClick={() => setIds((current) => current.filter((_, itemIndex) => itemIndex !== index))}>
@@ -133,9 +146,9 @@ export function RelationManyField({
           </li>
         ))}
       </ul>
-      <input className={inputClass} value={query} placeholder="Search products" onChange={(event) => setQuery(event.target.value)} />
-      {matches.length ? (
-        <ul className="mt-1 overflow-hidden rounded-md border border-line bg-white">
+      <input className={inputClass} disabled={full} value={query} aria-label={searchLabel} placeholder={searchLabel} onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }} onChange={(event) => setQuery(event.target.value)} />
+      {full ? null : matches.length ? (
+        <ul className="mt-1 max-h-64 overflow-y-auto rounded-md border border-line bg-white">
           {matches.map((option) => (
             <li key={option.value}>
               <button
@@ -146,7 +159,7 @@ export function RelationManyField({
                   setQuery("");
                 }}
               >
-                {option.label}
+                {(maxItems || listing) && <strong className="mr-2 text-navy">+ Add</strong>}{option.label}
               </button>
             </li>
           ))}

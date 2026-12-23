@@ -63,6 +63,11 @@ const groups: AdminGroup[] = [
     label: "Catalogue",
     items: [
       {
+        href: "/admin/product-listing",
+        label: "Product listing",
+        permission: "cms.catalogue.manage",
+      },
+      {
         href: "/admin/product-categories",
         label: "Categories",
         permission: "cms.catalogue.manage",
@@ -243,12 +248,12 @@ const searchAliases: Record<string, string> = {
   "/admin/common-html": "global html common header footer script code banner",
   "/admin/page-html": "page specific html header footer custom code script",
   "/admin/site-labels": "button text labels heading wording interface copy",
-  "/admin/home": "homepage hero banner sections client logos testimonials",
+  "/admin/home": "homepage hero banner sections client logos testimonials featured products product order",
   "/admin/products":
     "product overview specifications features videos catalogue",
   "/admin/nav-links": "navigation links menus url",
   "/admin/media": "images files uploads photos documents",
-  "/admin/pages": "static pages seo content editor",
+  "/admin/pages": "static pages seo content editor about us images vision mission",
   "/admin/posts": "blogs articles news seo",
   "/admin/users": "admin staff user login password permissions role",
   "/admin/teams": "teams staff access permission roles",

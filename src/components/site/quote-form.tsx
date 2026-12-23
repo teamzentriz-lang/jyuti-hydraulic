@@ -22,7 +22,7 @@ export function QuoteForm({
   );
 
   return (
-    <form className="quote-form quote-form--compact" action={action}>
+    <form className="quote-form" action={action}>
       <input type="hidden" name="source" value={productId ? "product" : pagePath === "/contact/" ? "contact" : "quote"} />
       {productId && <input type="hidden" name="productId" value={productId} />}
       <input type="hidden" name="pagePath" value={pagePath} />

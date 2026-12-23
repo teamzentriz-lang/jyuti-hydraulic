@@ -131,6 +131,14 @@ export function WhatsAppFloat({ href, callHref }: { href: string; callHref?: str
     if (!node) return;
     let frame = 0;
     const check = () => {
+      const buttons = node.getBoundingClientRect();
+      const overlapsQuote = Array.from(document.querySelectorAll(".quote-form")).some(form => {
+        const card = (form.parentElement ?? form).getBoundingClientRect();
+        return card.right > buttons.left && card.left < buttons.right &&
+          card.bottom > buttons.top && card.top < buttons.bottom;
+      });
+      node.style.visibility = overlapsQuote ? "hidden" : "";
+      if (overlapsQuote) return;
       const next = surfaceIsNavy(node);
       setOnDark((current) => (current === next ? current : next));
     };
@@ -139,10 +147,13 @@ export function WhatsAppFloat({ href, callHref }: { href: string; callHref?: str
       frame = requestAnimationFrame(check);
     };
     schedule();
+    const observer = new ResizeObserver(schedule);
+    observer.observe(document.body);
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
     return () => {
       cancelAnimationFrame(frame);
+      observer.disconnect();
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
     };

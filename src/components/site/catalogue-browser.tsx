@@ -17,6 +17,7 @@ export type CatalogueCard = {
   imageAlt: string;
   cta: string;
   chip: string;
+  groupIds?: string[];
   scope: "group" | "item";
 };
 
@@ -33,6 +34,10 @@ export function CatalogueBrowser({
   body,
   chips,
   cards,
+  listingOrder,
+  groupOrder,
+  batchSize = 12,
+  moreLabel = "View More",
   initialQuery = "",
   initialChip = "all",
   activeChip,
@@ -47,6 +52,10 @@ export function CatalogueBrowser({
   body?: string;
   chips: CatalogueChip[];
   cards: CatalogueCard[];
+  groupOrder?: Record<string, string[]>;
+  listingOrder?: string[];
+  batchSize?: number;
+  moreLabel?: string;
   initialQuery?: string;
   initialChip?: string;
   activeChip?: string;
@@ -57,12 +66,17 @@ export function CatalogueBrowser({
 }) {
   const [query, setQuery] = useState(initialQuery);
   const [chip, setChip] = useState(initialChip);
+  const [limit, setLimit] = useState(batchSize);
   const linked = chips.some((item) => item.href);
   const selected = linked ? (activeChip ?? "all") : chip;
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return cards.filter((card) => {
+    if (!linked && !q && selected === "all" && listingOrder) {
+      const byId = new Map(cards.map(card => [card.id, card]));
+      return listingOrder.flatMap(id => byId.get(id) ?? []);
+    }
+    const matching = cards.filter((card) => {
       const matchesQuery =
         !q ||
         `${card.title} ${card.summary}`.toLowerCase().includes(q);
@@ -70,9 +84,13 @@ export function CatalogueBrowser({
       if (q) return true;
       if (linked) return true;
       if (selected === "all") return card.scope === "group";
-      return card.scope === "item" && card.chip === selected;
+      return card.scope === "item" && (card.chip === selected || card.groupIds?.includes(selected));
     });
-  }, [cards, linked, query, selected]);
+    const order = groupOrder?.[selected];
+    if (!order || q || linked) return matching;
+    const ranks = new Map(order.map((id, index) => [id, index]));
+    return matching.sort((a, b) => (ranks.get(a.id) ?? -1) - (ranks.get(b.id) ?? -1));
+  }, [cards, linked, query, selected, listingOrder, groupOrder]);
 
   const shown =
     !linked && selected !== "all" && !query.trim() && visible.length === 0
@@ -144,7 +162,11 @@ export function CatalogueBrowser({
                       type="button"
                       className={item.id === selected ? "is-active" : ""}
                       aria-pressed={item.id === selected}
-                      onClick={() => setChip(item.id)}
+                      onClick={() => {
+                        setChip(item.id);
+                        setQuery("");
+                        setLimit(batchSize);
+                      }}
                     >
                       {cleanPublicTitle(item.label)}
                     </button>
@@ -163,7 +185,10 @@ export function CatalogueBrowser({
               <input
                 name="q"
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setLimit(batchSize);
+                }}
                 placeholder="Search products..."
                 aria-label="Search products"
               />
@@ -171,8 +196,8 @@ export function CatalogueBrowser({
           </div>
 
           {shown.length ? (
-            <ul className="catalogue-grid">
-              {shown.map((card) => {
+            <ul className="catalogue-grid" id="catalogue-results">
+              {shown.slice(0, limit).map((card) => {
                 const excerpt = cleanPublicExcerpt(card.summary, 180);
                 return (
                   <li key={`${card.scope}-${card.id}`}>
@@ -209,6 +234,19 @@ export function CatalogueBrowser({
             </div>
           )}
 
+          {shown.length > batchSize && (
+            <div className="mt-8 flex flex-col items-center gap-3">
+              <span className="text-sm text-muted" role="status">
+                Showing {Math.min(limit, shown.length)} of {shown.length}
+              </span>
+              {limit < shown.length && (
+                <button type="button" className="site-btn-primary" aria-controls="catalogue-results"
+                  onClick={() => setLimit(current => current + batchSize)}>
+                  {moreLabel}
+                </button>
+              )}
+            </div>
+          )}
           {contentSection}
         </div>
       </main>
