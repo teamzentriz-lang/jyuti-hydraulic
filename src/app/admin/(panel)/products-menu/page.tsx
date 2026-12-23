@@ -2,6 +2,10 @@ import Link from "next/link";
 import { asc, eq } from "drizzle-orm";
 import { Notice, PageHeader } from "@/components/admin/page-header";
 import { secondaryButtonClass } from "@/components/admin/styles";
+import { loadCatalogueTree } from "@/lib/cms/catalogue-tree";
+import { applyDropdownLabels } from "@/lib/cms/product-nav";
+import { cleanPublicTitle } from "@/lib/cms/clean-copy";
+import type { NavItem } from "@/lib/cms/site";
 import { getDb } from "@/db";
 import { navLinks } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -14,6 +18,7 @@ export default async function ProductsMenuPage({ searchParams }: { searchParams:
   const rows = await db
     .select({
       id: navLinks.id,
+      location: navLinks.location,
       label: navLinks.label,
       href: navLinks.href,
       sortOrder: navLinks.sortOrder,
@@ -24,88 +29,58 @@ export default async function ProductsMenuPage({ searchParams }: { searchParams:
     .where(eq(navLinks.location, "products"))
     .orderBy(asc(navLinks.sortOrder), asc(navLinks.label));
 
-  const topLevel = rows.filter((row) => !row.parentId);
-  const nestedCount = rows.length - topLevel.length;
+  const tree = await loadCatalogueTree(db);
+  const menu = applyDropdownLabels(tree.nav, rows.filter(row => row.isActive));
+  function renderItems(items: NavItem[]) {
+    return (
+      <ul className="ml-3 border-l border-line pl-3">
+        {items.map(item => {
+          const label = item.customLabel ? item.label : cleanPublicTitle(item.label);
+          const category = item.id.startsWith("cat-");
+          const edit = category
+            ? "/admin/product-categories/" + item.id.slice(4)
+            : "/admin/nav-links/new?location=products&href=" + encodeURIComponent(item.href) + "&label=" + encodeURIComponent(label);
+          const override = rows.find(row => row.href.replace(/\/+$/, "") === item.href.replace(/\/+$/, ""));
+          return (
+            <li key={item.id} className="py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Link href={!category && override ? "/admin/nav-links/" + override.id : edit} className="font-semibold text-navy hover:underline">{label}</Link>
+                <span className="break-all text-xs text-muted">{item.href}</span>
+              </div>
+              {item.children.length > 0 && (
+                <details className="mt-1">
+                  <summary className="cursor-pointer text-sm text-muted">Show submenu</summary>
+                  {renderItems(item.children)}
+                </details>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
 
   return (
     <>
       <PageHeader
         eyebrow="Site"
         title="Products menu"
-        description="These links appear in the header dropdown when visitors hover Products. Order and labels here match the live site."
+        description="Select a category to edit its name or dropdown label. Expand its submenu to edit individual product labels."
         action={
-          <Link href="/admin/nav-links/new?location=products" className={secondaryButtonClass}>
-            Add menu item
+          <Link href="/admin/product-categories" className={secondaryButtonClass}>
+            Manage categories
           </Link>
         }
       />
       {params.saved ? <Notice tone="ok">Menu link saved.</Notice> : null}
-      {!topLevel.length ? (
-        <p className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
-          No dedicated Products menu items yet. The site uses sub-links under the header &quot;Products&quot; link in{" "}
-          <Link href="/admin/nav-links" className="font-semibold underline">
-            Navigation
-          </Link>
-          , or published top-level categories if those are empty.
+      <section className="rounded-lg border border-line bg-white p-4">
+        <p className="mb-4 text-sm text-muted">
+          Category labels take priority over matching navigation links. Product labels use the existing product URL.
+          Manage saved link overrides in <Link href="/admin/nav-links" className="underline">Navigation</Link>.
         </p>
-      ) : null}
-      <div className="overflow-x-auto rounded-lg border border-line bg-white">
-        <table className="min-w-full text-left text-sm">
-          <thead className="border-b border-line bg-paper text-xs uppercase tracking-wide text-muted">
-            <tr>
-              <th className="px-3 py-2 font-semibold">Order</th>
-              <th className="px-3 py-2 font-semibold">Label</th>
-              <th className="px-3 py-2 font-semibold">URL</th>
-              <th className="px-3 py-2 font-semibold">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {topLevel.map((row) => (
-              <tr key={row.id} className="border-b border-line last:border-0">
-                <td className="px-3 py-2 text-muted">{row.sortOrder}</td>
-                <td className="px-3 py-2">
-                  <Link href={`/admin/nav-links/${row.id}`} className="font-semibold text-navy hover:underline">
-                    {row.label}
-                  </Link>
-                </td>
-                <td className="px-3 py-2 font-mono text-xs text-muted">{row.href}</td>
-                <td className="px-3 py-2">{row.isActive ? "Active" : "Hidden"}</td>
-              </tr>
-            ))}
-            {!topLevel.length ? (
-              <tr>
-                <td colSpan={4} className="px-3 py-6 text-muted">
-                  Add items with menu set to &quot;Products menu&quot; to manage this list in one place.
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </div>
-      {nestedCount > 0 ? (
-        <p className="mt-3 text-sm text-muted">
-          {nestedCount} nested item(s) use a parent link — edit them from{" "}
-          <Link href="/admin/nav-links?q=products" className="font-semibold text-navy hover:underline">
-            Navigation
-          </Link>
-          .
-        </p>
-      ) : null}
-      <section className="mt-8 rounded-lg border border-line bg-paper p-4 text-sm text-ink">
-        <h2 className="font-semibold text-navy">How this works</h2>
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-muted">
-          <li>
-            <strong className="text-navy">Products menu</strong> links (this page) are used first.
-          </li>
-          <li>
-            If none exist, sub-links under <strong className="text-navy">Products</strong> in the header navigation are
-            used.
-          </li>
-          <li>
-            Sub-items for each line can come from nested menu links or from the catalogue when the URL matches a
-            category.
-          </li>
-        </ul>
+        {tree.hasCategories ? renderItems(menu) : (
+          <Link href="/admin/nav-links/new?location=products" className="underline">Add menu item</Link>
+        )}
       </section>
     </>
   );

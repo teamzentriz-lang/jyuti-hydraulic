@@ -1,10 +1,6 @@
-import { and, asc, eq } from "drizzle-orm";
-import type { getDb } from "@/db";
-import { productCategories, products } from "@/db/schema";
 import type { NavItem } from "@/lib/cms/site";
 import { normalizePath, publicPath } from "@/lib/paths";
 
-type Db = ReturnType<typeof getDb>;
 
 function fallbackProductMenu(): NavItem[] {
   const item = (
@@ -88,96 +84,8 @@ function fallbackProductMenu(): NavItem[] {
   ];
 }
 
-function categoryToNavItem(row: {
-  id: string;
-  title: string;
-  path: string;
-}): NavItem {
-  return {
-    id: `cat-${row.id}`,
-    label: row.title,
-    href: publicPath(row.path),
-    openInNewTab: false,
-    children: [],
-  };
-}
-
-/** Published catalogue tree for the Products menu (categories + product pages). */
-export async function buildCatalogNavItems(db: Db): Promise<NavItem[]> {
-  const [categoryRows, productRows] = await Promise.all([
-    db
-      .select({
-        id: productCategories.id,
-        title: productCategories.title,
-        path: productCategories.path,
-        parentId: productCategories.parentId,
-        sortOrder: productCategories.sortOrder,
-        showInMenu: productCategories.showInMenu,
-      })
-      .from(productCategories)
-      .where(
-        and(
-          eq(productCategories.status, "published"),
-          eq(productCategories.showInMenu, true),
-        ),
-      )
-      .orderBy(asc(productCategories.sortOrder), asc(productCategories.title)),
-    db
-      .select({
-        id: products.id,
-        title: products.title,
-        path: products.path,
-        categoryId: products.categoryId,
-        subCategoryId: products.subCategoryId,
-        sortOrder: products.sortOrder,
-      })
-      .from(products)
-      .where(eq(products.status, "published"))
-      .orderBy(asc(products.sortOrder), asc(products.title)),
-  ]);
-
-  if (!categoryRows.length) return [];
-
-  const nodes = new Map<string, NavItem>();
-  for (const row of categoryRows) {
-    nodes.set(row.id, categoryToNavItem(row));
-  }
-
-  const roots: NavItem[] = [];
-  for (const row of categoryRows) {
-    const node = nodes.get(row.id);
-    if (!node) continue;
-    if (row.parentId && nodes.has(row.parentId)) {
-      nodes.get(row.parentId)!.children.push(node);
-    } else {
-      roots.push(node);
-    }
-  }
-
-  for (const product of productRows) {
-    const parentId = product.subCategoryId ?? product.categoryId;
-    if (!parentId || !nodes.has(parentId)) continue;
-    nodes.get(parentId)!.children.push({
-      id: `prod-${product.id}`,
-      label: product.title,
-      href: publicPath(product.path),
-      openInNewTab: false,
-      children: [],
-    });
-  }
-
-  const sortChildren = (items: NavItem[]) => {
-    for (const item of items) {
-      if (item.children.length) sortChildren(item.children);
-    }
-  };
-  sortChildren(roots);
-
-  return roots;
-}
-
 export function isProductsNavItem(item: NavItem) {
-  return /^products$/i.test(item.label.trim());
+  return normalizePath(item.href) === "products" || /^products$/i.test(item.label.trim());
 }
 
 export type NavLinkMenuRow = {
@@ -299,31 +207,29 @@ export function buildProductsDropdownNav(
   return resolvedCatalog.length ? resolvedCatalog : fallbackProductMenu();
 }
 
+// Navigation labels can override text, never category placement or destinations.
+export function applyDropdownLabels(
+  items: NavItem[],
+  rows: Pick<NavLinkMenuRow, "location" | "label" | "href">[],
+): NavItem[] {
+  const labels = new Map(rows.filter(row => row.location === "products")
+    .map(row => [normalizePath(row.href), row.label.trim()]));
+  function visit(item: NavItem): NavItem {
+    const label = !item.customLabel && labels.get(normalizePath(item.href));
+    return {
+      ...item,
+      ...(label ? { label, customLabel: true } : {}),
+      children: item.children.map(visit),
+    };
+  }
+  return items.map(visit);
+}
+
 export function mergeProductsNavChildren(
   headerNav: NavItem[],
   productsChildren: NavItem[],
 ): NavItem[] {
-  if (!productsChildren.length) return headerNav;
-  const families: [string, RegExp][] = [
-    ["/products/hydraulic-cylinders/", /cylinder/i],
-    ["/products/hydraulic-power-pack/", /power pack/i],
-    ["/products/worm-gear-screw-jack/", /worm gear screw jack/i],
-    ["/baling-machines/", /bal(?:ing|er)/i],
-  ];
-  const grouped = productsChildren.map(item => ({ ...item, children: [...item.children] }));
-  const familyPaths = new Set(families.map(([path]) => path));
-  const roots = grouped.filter(item => {
-    if (familyPaths.has(item.href) || item.children.length) return true;
-    const family = families.find(([path, pattern]) => pattern.test(item.label) && grouped.some(root => root.href === path));
-    const parent = family && grouped.find(root => root.href === family[0]);
-    if (!parent) return true;
-    const label = item.label === parent.label ? `${item.label} models` : item.label;
-    const existing = parent.children.find(child => child.href === item.href);
-    if (existing) parent.children = parent.children.map(child => child.href === item.href ? { ...child, label } : child);
-    else parent.children.push({ ...item, label });
-    return false;
-  });
-  return headerNav.map(item => isProductsNavItem(item) ? { ...item, children: roots } : item);
+  return headerNav.map(item => isProductsNavItem(item) ? { ...item, children: productsChildren } : item);
 }
 
 export function dedupeNavRoots(items: NavItem[]): NavItem[] {

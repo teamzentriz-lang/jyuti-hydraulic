@@ -3,7 +3,7 @@
 import { PhoneLinks, primaryPhoneHref } from "./phone-links";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MediaItem } from "@/lib/cms/queries";
 import type { NavItem } from "@/lib/cms/site";
 import { isProductsNavItem } from "@/lib/cms/product-nav";
@@ -16,11 +16,19 @@ function NavAnchor({
   item,
   className,
   onClick,
+  showChevron,
 }: {
   item: NavItem;
   className: string;
   onClick?: () => void;
+  showChevron?: boolean;
 }) {
+  const label = (
+    <>
+      {item.customLabel ? item.label : cleanPublicTitle(item.label)}
+      {showChevron && <MenuChevronDown />}
+    </>
+  );
   if (/^https?:\/\//i.test(item.href)) {
     return (
       <a
@@ -30,7 +38,7 @@ function NavAnchor({
         rel="noopener noreferrer"
         onClick={onClick}
       >
-        {cleanPublicTitle(item.label)}
+        {label}
       </a>
     );
   }
@@ -41,7 +49,7 @@ function NavAnchor({
       onClick={onClick}
       prefetch={false}
     >
-      {cleanPublicTitle(item.label)}
+      {label}
     </Link>
   );
 }
@@ -89,14 +97,9 @@ function MenuChevronDown({ className }: { className?: string }) {
 }
 
 function flattenProductsMenu(items: NavItem[]) {
-  const rows = items.flatMap((item) =>
-    /^products$/i.test(item.label.trim()) && item.children.length
-      ? item.children
-      : [item],
-  );
   const byHref = new Map<string, NavItem>();
   const order: string[] = [];
-  for (const item of rows) {
+  for (const item of items) {
     const key = item.href.replace(/\/+$/, "") || "/";
     const existing = byHref.get(key);
     if (!existing) {
@@ -109,9 +112,65 @@ function flattenProductsMenu(items: NavItem[]) {
   return order.map((key) => byHref.get(key)!);
 }
 
+function ProductBranches({ items }: { items: NavItem[] }) {
+  const [expanded, setExpanded] = useState<string | null>(null);
+  return items.map(item => (
+    <li key={item.id}>
+      <div className="products-flyout__item">
+        <NavAnchor item={item} className="products-flyout__anchor" />
+        {item.children.length > 0 && (
+          <button type="button" className="p-2" aria-label={"Toggle " + item.label}
+            aria-expanded={expanded === item.id}
+            onClick={() => setExpanded(expanded === item.id ? null : item.id)}>
+            <MenuChevronDown className={expanded === item.id ? "rotate-180" : ""} />
+          </button>
+        )}
+      </div>
+      {expanded === item.id && (
+        <ul className="ml-3 list-none border-l border-line pl-2">
+          <ProductBranches items={item.children} />
+        </ul>
+      )}
+    </li>
+  ));
+}
+
 function ProductsPrimaryMenu({ items }: { items: NavItem[] }) {
   const menuItems = flattenProductsMenu(items);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const submenuRef = useRef<HTMLUListElement>(null);
+
+  useLayoutEffect(() => {
+    const submenu = submenuRef.current;
+    const row = submenu?.parentElement;
+    const list = row?.parentElement;
+    const panel = list?.parentElement;
+    if (!submenu || !row || !list || !panel) return;
+
+    const alignSubmenu = () => {
+      const bounds = row.getBoundingClientRect();
+      const viewport = list.getBoundingClientRect();
+      if (bounds.bottom <= viewport.top || bounds.top >= viewport.bottom) {
+        setActiveId(null);
+        return;
+      }
+      const origin = panel.getBoundingClientRect().top;
+      const bottom = window.innerHeight - 12;
+      // Keep the first option beside the active row, even after scrolling.
+      const top = Math.max(origin, Math.min(Math.max(bounds.top, viewport.top), bottom - 64));
+      submenu.style.top = `${top - origin}px`;
+      submenu.style.setProperty("--available-height", `${bottom - top}px`);
+    };
+
+    alignSubmenu();
+    list.addEventListener("scroll", alignSubmenu);
+    window.addEventListener("resize", alignSubmenu);
+    return () => {
+      list.removeEventListener("scroll", alignSubmenu);
+      window.removeEventListener("resize", alignSubmenu);
+    };
+  }, [activeId]);
+
   return (
     <div className="products-flyout" onMouseLeave={() => setActiveId(null)}
       onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setActiveId(null); }}>
@@ -123,12 +182,8 @@ function ProductsPrimaryMenu({ items }: { items: NavItem[] }) {
             <NavAnchor item={item} className="products-flyout__anchor" />
             {item.children.length > 0 && <MenuChevron />}
             {activeId === item.id && item.children.length > 0 && (
-              <ul className="products-flyout__list products-flyout__children" aria-label={item.label}>
-                {item.children.map(child => (
-                  <li key={child.id} className="products-flyout__item">
-                    <NavAnchor item={child} className="products-flyout__anchor" />
-                  </li>
-                ))}
+              <ul ref={submenuRef} className="products-flyout__list products-flyout__children" aria-label={item.label}>
+                <ProductBranches items={item.children} />
               </ul>
             )}
           </li>
@@ -382,6 +437,7 @@ export function SiteHeader({
   const [logoFailed, setLogoFailed] = useState(false);
   const current = pathname.replace(/\/$/, "") || "/";
   const closeMenu = () => setOpen(false);
+  const productsLabel = nav.find(isProductsNavItem)?.label || "Products";
   const desktopLogo = logo ? mediaDeliveryUrl(logo) : "/brand/logo.jpg";
   const compactLogo = mobileLogo ? mediaDeliveryUrl(mobileLogo) : desktopLogo;
 
@@ -425,18 +481,18 @@ export function SiteHeader({
         </Link>
 
         <nav
-          className="hidden min-w-0 flex-1 justify-center lg:flex"
+          className="desktop-nav hidden min-w-0 flex-1 lg:flex"
           aria-label="Main"
         >
-          <ul className="flex flex-nowrap items-center justify-center gap-x-1">
+          <ul className="flex w-full flex-wrap items-center">
             {nav.map((item) => (
-              <li key={item.id} className="group relative">
-                <div className="inline-flex items-center gap-0.5 px-3 py-2">
+              <li key={item.id} className="group relative flex-auto">
+                <div>
                   <NavAnchor
                     item={item}
-                    className="desktop-nav-link text-sm font-semibold text-navy/80 transition hover:text-signal group-hover:text-signal"
+                    showChevron={item.children.length > 0}
+                    className="desktop-nav-link flex items-center justify-center gap-0.5 font-semibold text-navy/80 transition hover:text-signal group-hover:text-signal"
                   />
-                  {item.children.length ? <MenuChevronDown /> : null}
                 </div>
                 {item.children.length ? <MegaMenuPanel item={item} /> : null}
               </li>
@@ -470,7 +526,7 @@ export function SiteHeader({
           {(
             [
               ["/", "Home"],
-              ["/products/", "Products"],
+              ["/products/", productsLabel],
               ["/gallery/", "Gallery"],
               ["/contact/", "Contact"],
             ] as const
@@ -568,7 +624,7 @@ export function SiteHeader({
         {(
           [
             ["/", "Home", "home"],
-            ["/products/", "Products", "grid"],
+            ["/products/", productsLabel, "grid"],
             ["/gallery/", "Gallery", "image"],
             ["/contact/", "Contact", "mail"],
           ] as const

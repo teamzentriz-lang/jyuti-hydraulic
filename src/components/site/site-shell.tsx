@@ -92,7 +92,9 @@ export async function SiteShell({
   const footerEmailSecondary =
     footerContact.emailSecondary?.trim() || settings.emailSecondary;
   const footerPhone = salesPhones(footerContact.phone, settings.phonePrimary, settings.phoneSecondary);
-  const footerLogo = site.footerLogo ?? site.logo;
+  // Keep the footer wordmark consistent with the verified header logo.
+  // Some older footer settings point to a gear-only mark.
+  const footerLogo = site.logo ?? site.footerLogo;
   const footerLogoUrl = footerLogo
     ? mediaDeliveryUrl(footerLogo)
     : "/brand/logo.jpg";

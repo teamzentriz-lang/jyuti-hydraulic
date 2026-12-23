@@ -1,5 +1,3 @@
-import { Fragment } from "react";
-
 function normalizedPhoneNumbers(value: string) {
   return [...new Set(value.split(/[,;/|]+/).map(part => part.replace(/[^+0-9]/g, ""))
     .filter(Boolean).map(number => /^\d{10}$/.test(number) ? "+91" + number : number))];
@@ -15,9 +13,13 @@ export function salesPhones(...configured: (string | null | undefined)[]) {
 
 export function PhoneLinks({ value }: { value: string }) {
   const numbers = normalizedPhoneNumbers(value);
-  return <>{numbers.map((number, index) => (
-    <Fragment key={number}>{index > 0 && <span aria-hidden="true"> · </span>}
-      <a className="phone-link" href={`tel:${number}`}>{number.replace(/^\+91(\d{10})$/, "+91 $1")}</a>
-    </Fragment>
-  ))}</>;
+  return (
+    <span className="phone-links">
+      {numbers.map(number => (
+        <a key={number} className="phone-link" href={`tel:${number}`}>
+          {number.replace(/^\+91(\d{10})$/, "+91 $1")}
+        </a>
+      ))}
+    </span>
+  );
 }

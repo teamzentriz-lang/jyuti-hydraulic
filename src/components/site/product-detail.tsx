@@ -16,7 +16,7 @@ import {
 import type { PublishedContent } from "@/lib/cms/published-content";
 import { mediaDeliveryUrl } from "@/lib/media-url";
 import { publicPath, siteOrigin } from "@/lib/paths";
-import { normalizeProductEditorHtml, removeLeadingSummaryHtml, readableProductArticle } from "@/lib/cms/product-article";
+import { normalizeProductEditorHtml, productCopy, readableProductArticle } from "@/lib/cms/product-article";
 import { sanitizeRichText } from "@/lib/sanitize";
 import { withBrandDefaults } from "@/lib/brand";
 
@@ -233,14 +233,9 @@ export async function ProductDetail({
     : readableProductArticle(promoteLegacyHeadings(withoutTables(legacyArticleHtml)));
   const quoteOnly = content.path === "products/3-hp-hydraulic-power-pack-price";
   const title = quoteOnly ? "3 HP Hydraulic Power Pack" : content.title;
-  const introductionLead = cleanPublicExcerpt(textOf(cleanedArticleHtml), 360);
-  const summaryLead = content.summary
-    ? cleanPublicExcerpt(content.summary, 360)
-    : "";
-  const lead = summaryLead || introductionLead;
-  const overviewHtml = sourceOverviewHtml
-    ? cleanedArticleHtml
-    : removeLeadingSummaryHtml(cleanedArticleHtml, summaryLead);
+  const copy = productCopy(content.title, content.summary ?? "", cleanedArticleHtml, sourceOverviewHtml || legacyArticleHtml);
+  const lead = copy.summary;
+  const overviewHtml = copy.overview;
   const imageUrl = image ? absoluteUrl(mediaDeliveryUrl(image)) : undefined;
   const galleryImages = (content.gallery ?? []).map((item) => ({
     id: item.id,

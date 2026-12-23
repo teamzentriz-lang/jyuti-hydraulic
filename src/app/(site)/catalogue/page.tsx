@@ -5,20 +5,34 @@ import { CmsImage } from "@/components/site/cms-image";
 import {
   cataloguesForSite,
   getCataloguePdfUrl,
-  getSettings,
   getSiteLabels,
 } from "@/lib/cms/queries";
 import { siteOrigin } from "@/lib/paths";
+
+// Keep this first-page render tied to the PDF it came from.
+function hasJyotiCover(url: string | null) {
+  return url?.split(/[?#]/)[0].endsWith("/97785039-973c-4d2e-8f7b-079324801cbc-e-catalogue-jyoti-hydraulic-new.pdf");
+}
+
+function JyotiCover() {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      className="catalogue-first-page"
+      src="/brand/jyoti-catalogue-cover.webp"
+      width={1101}
+      height={1500}
+      alt="First page of the Jyoti Hydraulic product catalogue"
+    />
+  );
+}
 
 export async function generateMetadata(): Promise<Metadata> {
   return listingMetadata("/catalogue/", await defaultMetadata());
 }
 
 async function defaultMetadata(): Promise<Metadata> {
-  const [settings, labels] = await Promise.all([
-    getSettings(),
-    getSiteLabels(),
-  ]);
+  const labels = await getSiteLabels();
   return {
     title: labels.catalogueTitle,
     description: labels.catalogueDescription,
@@ -66,6 +80,10 @@ export default async function CataloguePage() {
                 <div className="document-card__cover">
                   {item.cover ? (
                     <CmsImage item={item.cover} alt={item.title} />
+                  ) : item.documentUrl && hasJyotiCover(item.documentUrl) ? (
+                    <a href={item.documentUrl} target="_blank" rel="noopener noreferrer">
+                      <JyotiCover />
+                    </a>
                   ) : (
                     <div className="document-card__placeholder">
                       <span>JYOTI</span>
@@ -77,7 +95,7 @@ export default async function CataloguePage() {
                       <small>Hydraulic Engineering</small>
                     </div>
                   )}
-                  <span className="document-card__format">PDF</span>
+                  {(item.cover || !hasJyotiCover(item.documentUrl)) && <span className="document-card__format">PDF</span>}
                 </div>
                 <div className="document-card__body">
                   <div className="document-card__meta">
@@ -116,16 +134,20 @@ export default async function CataloguePage() {
               aria-label="Open the Jyoti Hydraulic product catalogue"
             >
               <span className="catalogue-book__sheet" aria-hidden />
-              <span className="catalogue-book__cover">
-                <span>JYOTI</span>
-                <strong>
-                  Product
-                  <br />
-                  Catalogue
-                </strong>
-                <small>Hydraulic Engineering</small>
-                <em>PDF</em>
-              </span>
+              {hasJyotiCover(pdfUrl) ? (
+                <span className="catalogue-book__preview"><JyotiCover /></span>
+              ) : (
+                <span className="catalogue-book__cover">
+                  <span>JYOTI</span>
+                  <strong>
+                    Product
+                    <br />
+                    Catalogue
+                  </strong>
+                  <small>Hydraulic Engineering</small>
+                  <em>PDF</em>
+                </span>
+              )}
             </a>
             <div
               className="catalogue-stage__copy about-in"

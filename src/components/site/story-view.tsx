@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/site/breadcrumbs";
 import { CmsImage } from "@/components/site/cms-image";
+import { ProductGallery } from "./product-gallery";
+import { mediaDeliveryUrl } from "@/lib/media-url";
 import { QuoteForm } from "@/components/site/quote-form";
 import { RichTextHtml } from "@/components/site/rich-text-html";
 import { cleanPublicExcerpt, cleanPublicTitle } from "@/lib/cms/clean-copy";
@@ -93,16 +95,13 @@ export async function StoryView({ content }: { content: PublishedContent }) {
           <article className="product-page__detail location-page__article catalogue-bottom-content__card">
             {content.image ? (
               <figure className="location-page__product-figure">
-                <CmsImage
-                  item={content.image}
-                  alt={content.image.alt || title}
-                  className="location-page__product-image"
-                />
+                <ProductGallery images={[{ id: content.image.id, src: mediaDeliveryUrl(content.image), alt: title }]} />
+                <figcaption>{content.meta?.productLine || title}</figcaption>
               </figure>
             ) : null}
-            <p>Jyoti Hydraulic manufactures in Faridabad, Haryana. {content.kind === "export"
-              ? "For an export quotation, share the delivery destination, required documentation and equipment specifications."
-              : "For a delivery estimate, share your site postcode, application and equipment specifications."}</p>
+            {content.kind === "location" && (
+              <p>Jyoti Hydraulic manufactures in Faridabad, Haryana. For a delivery estimate, share your site postcode, application and equipment specifications.</p>
+            )}
             <RichTextHtml html={content.body} className="product-prose rich-text" />
           </article>
           <aside className="product-quote-card" aria-labelledby="location-quote-title">

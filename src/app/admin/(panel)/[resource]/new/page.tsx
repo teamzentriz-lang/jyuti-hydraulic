@@ -14,7 +14,7 @@ export default async function NewResourcePage({
   searchParams,
 }: {
   params: Promise<{ resource: string }>;
-  searchParams: Promise<{ location?: string }>;
+  searchParams: Promise<{ location?: string; href?: string; label?: string }>;
 }) {
   const [{ resource: key }, query] = await Promise.all([params, searchParams]);
   if (!isResourceKey(key)) notFound();
@@ -78,7 +78,7 @@ export default async function NewResourcePage({
         fields={fields}
         initial={{
           ...emptyValues(key),
-          ...(key === "nav-links" && query.location === "products" ? { location: "products" } : {}),
+          ...(key === "nav-links" && query.location === "products" ? { location: "products", href: query.href || "", label: query.label || "" } : {}),
         }}
         media={[]}
         pathMode={config.pathMode}

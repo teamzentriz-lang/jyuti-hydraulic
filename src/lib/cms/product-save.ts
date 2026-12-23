@@ -2,7 +2,7 @@ import { z } from "zod";
 import { CmsError } from "@/db/errors";
 import {
   normalizeProductEditorHtml,
-  normalizeProductSummary,
+  productCopy,
   removeLegacyBlogEmbed,
 } from "@/lib/cms/product-article";
 
@@ -42,20 +42,6 @@ const optionalText = (max: number) =>
     .transform((value) => (value ? value : null));
 
 const richText = z.string().max(500_000);
-
-function removeLeadingOverviewTitle(html: string, title: string) {
-  const normalize = (value: string) =>
-    value
-      .replace(/<[^>]+>/g, " ")
-      .replace(/&nbsp;/gi, " ")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "")
-      .trim();
-  const normalizedTitle = normalize(title);
-  return html.replace(/^\s*<h1\b[^>]*>([\s\S]*?)<\/h1>/i, (match, heading) =>
-    normalize(heading) === normalizedTitle ? "" : match,
-  );
-}
 
 export const productScalarsSchema = z.object({
   title: z.string().trim().min(1).max(300),
@@ -127,7 +113,7 @@ export function readProductScalars(formData: FormData) {
     productCode: text("productCode") || null,
     brand: text("brand") || null,
     modelNumber: text("modelNumber") || null,
-    summary: normalizeProductSummary(text("summary")),
+    summary: text("summary"),
     body: text("body"),
     richContent: text("richContent"),
     overview: text("overview"),
@@ -193,9 +179,7 @@ export function readProductScalars(formData: FormData) {
     // Keep legacy WordPress blog-card HTML out of every product copy field.
     body: removeLegacyBlogEmbed(data.body),
     richContent: removeLegacyBlogEmbed(data.richContent),
-    overview: normalizeProductEditorHtml(
-      removeLeadingOverviewTitle(data.overview, data.title),
-    ),
+    ...productCopy(data.title, data.summary, normalizeProductEditorHtml(data.overview), data.overview),
     enquiryEmail: data.enquiryEmail || null,
   };
 }

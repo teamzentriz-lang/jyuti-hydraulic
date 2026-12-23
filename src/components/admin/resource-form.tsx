@@ -11,7 +11,7 @@ import type { FieldDef, ResourceKey } from "@/lib/cms/resources";
 import { normalizeSlug, publicPath, siteOrigin } from "@/lib/paths";
 import type { SpecRow } from "@/db/schema";
 import { FormDraftGuard } from "@/components/admin/form-draft-guard";
-import { normalizeLocationBody, normalizeSeoDescription, removeLegacyBlogEmbed } from "@/lib/cms/product-article";
+import { normalizeExportBody, normalizeLocationBody, normalizeSeoDescription, removeLegacyBlogEmbed } from "@/lib/cms/product-article";
 
 function asText(value: unknown) {
   return value == null ? "" : String(value);
@@ -88,6 +88,9 @@ export function ResourceForm({
   const [path, setPath] = useState(asText(initial.path));
   const [seoTitle, setSeoTitle] = useState(asText(initial.seoTitle));
   const [seoDescription, setSeoDescription] = useState(asText(initial.seoDescription));
+  const existingCategory = resource === "product-categories" && Boolean(id);
+  const [editCategoryUrl, setEditCategoryUrl] = useState(false);
+  const [manualProducts, setManualProducts] = useState(Boolean(initial.manualProducts));
   const inheritsSocialMeta = ["exports", "locations", "posts", "product-categories"].includes(resource);
   const protectDraft = new Set<ResourceKey>([
     "posts",
@@ -99,7 +102,7 @@ export function ResourceForm({
 
   function onTitle(value: string) {
     setTitle(value);
-    if (slugEdited.current) return;
+    if (existingCategory || slugEdited.current) return;
     const nextSlug = normalizeSlug(value);
     setSlug(nextSlug);
     if (!pathEdited.current && (pathMode === "page" || pathMode === "post")) setPath(nextSlug);
@@ -164,11 +167,32 @@ export function ResourceForm({
         </p>
       ) : null}
       <fieldset disabled={!canEdit} className="space-y-6">
-      {groups.map((group) => (
+      {groups.filter(group => !(resource === "product-categories" && path === "products" && group.name === "Products")).map((group) => (
         <section key={group.name} className="rounded-lg border border-line bg-white p-4 shadow-sm">
           <h2 className="mb-4 text-sm font-semibold uppercase tracking-[0.12em] text-muted">{group.name}</h2>
           <div className="grid gap-4 md:grid-cols-2">
+            {existingCategory && group.name === "Content" && (
+              <label className="flex items-center gap-2 text-sm md:col-span-2">
+                <input type="checkbox" name="editCategoryUrl" checked={editCategoryUrl}
+                  onChange={event => {
+                    setEditCategoryUrl(event.target.checked);
+                    if (!event.target.checked) {
+                      setSlug(asText(initial.slug));
+                      setPath(asText(initial.path));
+                    }
+                  }} />
+                Edit URL slug and path
+              </label>
+            )}
             {group.fields.map((field) => {
+              if (existingCategory && !editCategoryUrl && (field.name === "slug" || field.name === "path")) {
+                return (
+                  <label key={field.name} className={field.wide ? "md:col-span-2" : undefined}>
+                    <span className={labelClass}>{field.label}</span>
+                    <input className={inputClass + " bg-paper text-muted"} name={field.name} readOnly value={asText(initial[field.name])} />
+                  </label>
+                );
+              }
               // Labels must not wrap interactive controls (editor, media picker,
               // specs). That nesting breaks clicks and can confuse hydration.
               const FieldWrapper =
@@ -185,7 +209,13 @@ export function ResourceForm({
                   {field.label}
                   {field.required ? <span className="text-signal"> *</span> : null}
                 </span>
-                {inheritsSocialMeta && field.name === "ogTitle" ? (
+                {field.name === "manualProducts" ? (
+                  <input type="checkbox" name={field.name} checked={manualProducts} onChange={event => setManualProducts(event.target.checked)} />
+                ) : field.name === "categoryProductIds" ? (
+                  <div hidden={!manualProducts}>
+                    <RelationManyField listing name={field.name} options={field.options ?? []} initialIds={asList(initial[field.name])} />
+                  </div>
+                ) : inheritsSocialMeta && field.name === "ogTitle" ? (
                   <input className={inputClass} name={field.name} defaultValue={asText(initial.ogTitle) || seoTitle.trim() || title} />
                 ) : inheritsSocialMeta && field.name === "ogDescription" ? (
                   <textarea className={inputClass} name={field.name} rows={4} defaultValue={asText(initial.ogDescription) || normalizeSeoDescription(seoDescription)} />
@@ -284,7 +314,9 @@ function renderField(
       asText(state.initial.locationName) || asText(state.initial.country);
     const value =
       field.name === "body" && placeName
-        ? normalizeLocationBody(raw, placeName)
+        ? state.resource === "exports"
+          ? normalizeExportBody(raw, placeName, asText(state.initial.productLine))
+          : normalizeLocationBody(raw, placeName)
         : removeLegacyBlogEmbed(raw);
     return <RichTextEditor name={field.name} defaultValue={value} media={state.media} />;
   }

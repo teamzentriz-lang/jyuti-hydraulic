@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CmsError } from "@/db/errors";
-import { normalizeLocationBody } from "@/lib/cms/product-article";
+import { normalizeExportBody, normalizeLocationBody } from "@/lib/cms/product-article";
 import { cleanCategoryEditorBody } from "@/lib/cms/legacy-product-listing";
 
 const slug = z
@@ -392,10 +392,11 @@ export const resources: Record<ResourceKey, ResourceConfig> = {
     label: "Product categories",
     singular: "Category",
     description:
-      "Catalogue structure and category pages. Top-level categories can fill the Products menu when no menu links exist.",
+      "Choose a parent to create a subcategory. Set visibility and order for the Products menu and catalogue.",
     pathMode: "category",
     searchColumns: ["title", "path", "slug"],
     tableColumns: [
+      { key: "showInMenu", label: "Visible" },
       { key: "title", label: "Title" },
       { key: "path", label: "Path" },
       { key: "status", label: "Status" },
@@ -405,10 +406,18 @@ export const resources: Record<ResourceKey, ResourceConfig> = {
     fields: [
       {
         name: "title",
-        label: "Title (H1 in banner)",
+        label: "Category name (H1 in banner)",
         type: "text",
         required: true,
         group: "Content",
+        help: "Changing the name keeps the existing URL.",
+      },
+      {
+        name: "dropdownLabel",
+        label: "Dropdown label",
+        type: "text",
+        group: "Content",
+        help: "Optional short name for the Products menu. Leave blank to use the category name.",
       },
       {
         name: "subtitle",
@@ -465,11 +474,27 @@ export const resources: Record<ResourceKey, ResourceConfig> = {
       },
       {
         name: "showInMenu",
-        label: "Show in Products menu fallback",
+        label: "Show in Products menu and catalogue",
         type: "checkbox",
         group: "Publishing",
         defaultValue: true,
-        help: "Used when no Products menu links exist in admin. Controls catalogue fallback.",
+        help: "Turning this off hides the category and its subcategories from browsing. Published URLs remain accessible.",
+      },
+      {
+        name: "manualProducts",
+        label: "Choose products manually",
+        type: "checkbox",
+        group: "Products",
+        help: "Turn on to select and arrange products here. Turn off and save to restore automatic assignments.",
+      },
+      {
+        name: "categoryProductIds",
+        label: "Products in display order",
+        type: "relationMany",
+        relation: "products",
+        group: "Products",
+        wide: true,
+        help: "The first product appears first. An empty manual list shows only subcategories.",
       },
       contentFields.seoTitle,
       contentFields.seoDescription,
@@ -496,6 +521,9 @@ export const resources: Record<ResourceKey, ResourceConfig> = {
       imageId: optionalUuid,
       sortOrder: z.number().int().min(0).max(100000),
       showInMenu: z.boolean(),
+      dropdownLabel: z.string().trim().max(160).default(''),
+      manualProducts: z.boolean().default(false),
+      categoryProductIds: z.array(z.uuid()).default([]),
       seoTitle,
       seoDescription,
       focusKeyword,
@@ -710,8 +738,9 @@ export const resources: Record<ResourceKey, ResourceConfig> = {
         type: "richtext",
         wide: true,
         group: "Content",
-        help: "Text only. Product photos come from Related product — do not paste images into the body.",
+        help: "Use the page photo field for the main image.",
       },
+      { name: "pagePhotoId", type: "media", label: "Page photo", group: "Content", help: "Defaults to the original WordPress photo. Clear to use the related product." },
       contentFields.seoTitle,
       contentFields.seoDescription,
       contentFields.focusKeyword,
@@ -733,6 +762,7 @@ export const resources: Record<ResourceKey, ResourceConfig> = {
       region: z.string().trim().max(200),
       categoryId: optionalUuid,
       productId: optionalUuid,
+      pagePhotoId: optionalUuid,
       body: richText,
       seoTitle,
       seoDescription,
@@ -807,8 +837,9 @@ export const resources: Record<ResourceKey, ResourceConfig> = {
         type: "richtext",
         wide: true,
         group: "Content",
-        help: "Text only. Product photos come from Related product — do not paste images into the body.",
+        help: "Use the page photo field for the main image.",
       },
+      { name: "pagePhotoId", type: "media", label: "Page photo", group: "Content", help: "Defaults to the original WordPress photo. Clear to use the related product." },
       contentFields.seoTitle,
       contentFields.seoDescription,
       contentFields.focusKeyword,
@@ -830,6 +861,7 @@ export const resources: Record<ResourceKey, ResourceConfig> = {
       productLine: z.string().trim().max(200),
       categoryId: optionalUuid,
       productId: optionalUuid,
+      pagePhotoId: optionalUuid,
       body: richText,
       seoTitle,
       seoDescription,
@@ -1076,16 +1108,24 @@ export const resources: Record<ResourceKey, ResourceConfig> = {
     key: "certificates",
     label: "Certificates",
     singular: "Certificate",
-    description: "Certificate images, in display order.",
-    searchColumns: ["title", "caption"],
+    description: "Add one image per page. Use the same certificate number to group pages and give the front the lowest sort order.",
+    searchColumns: ["title", "caption", "certificateNumber"],
     tableColumns: [
       { key: "title", label: "Title" },
+      { key: "certificateNumber", label: "Group" },
       { key: "caption", label: "Caption" },
       { key: "sortOrder", label: "Order" },
     ],
     orderBy: { column: "sortOrder", direction: "asc" },
     fields: [
       { name: "title", label: "Title", type: "text", group: "Content" },
+      {
+        name: "certificateNumber",
+        label: "Certificate number or group name",
+        type: "text",
+        help: "Use the same unique value for related pages, e.g. GST-2026. Leave blank for a standalone image.",
+        group: "Content",
+      },
       {
         name: "caption",
         label: "Caption",
@@ -1111,6 +1151,7 @@ export const resources: Record<ResourceKey, ResourceConfig> = {
     schema: recordSchema({
       title: z.string().trim().max(200),
       caption: z.string().trim().max(1000),
+      certificateNumber: z.string().trim().max(200).default(""),
       mediaId: z.uuid("Choose an image."),
       sortOrder: z.number().int().min(0).max(100000),
     }),
@@ -2132,7 +2173,7 @@ export const resources: Record<ResourceKey, ResourceConfig> = {
     label: "Navigation",
     singular: "Link",
     description:
-      "Header and footer links. For the Products hover list, use Site → Products menu.",
+      "Header and footer links. Use Catalogue > Categories for category names and System > Products menu for dropdown labels.",
     searchColumns: ["label", "href"],
     tableColumns: [
       { key: "label", label: "Label" },
@@ -2592,7 +2633,9 @@ export function parseResource(
       resource === "locations"
         ? String(data.locationName ?? "")
         : String(data.country ?? "");
-    data.body = normalizeLocationBody(data.body, place);
+    data.body = resource === "exports"
+      ? normalizeExportBody(data.body, place, String(data.productLine ?? ""))
+      : normalizeLocationBody(data.body, place);
   }
   return data;
 }

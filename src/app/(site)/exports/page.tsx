@@ -52,38 +52,13 @@ export default async function ExportsHubPage() {
             />
           </div>
           <h1 className="catalogue-banner-title">Export Markets</h1>
-          <p className="catalogue-banner-subtitle">
-            ISO-9001:2015 Certified Company
-          </p>
+
         </div>
       </section>
 
       <div className="site-container catalogue-page__inner location-hub">
-        <section className="catalogue-bottom-content" aria-labelledby="exports-hub-title">
-          <div className="catalogue-bottom-content__card">
-            <div className="catalogue-bottom-content__header">
-              <p className="eyebrow dark">Global reach</p>
-              <h2 id="exports-hub-title">About our export pages</h2>
-            </div>
-            <div className="catalogue-bottom-content__summary">
-              <p>
-                Jyoti Hydraulic supplies hydraulic equipment to international
-                markets. Browse export pages by country and product line for
-                cylinders, power packs, screw jacks and more.
-              </p>
-            </div>
-          </div>
-        </section>
-
         <div className="location-hub__heading">
-          <div>
-            <p className="section-label">Exports</p>
-            <h2>{rows.length} export pages</h2>
-          </div>
-          <p>
-            Faridabad-based manufacturing with quality-focused hydraulic
-            solutions for overseas industrial buyers.
-          </p>
+          <h2>Choose a country and product</h2>
         </div>
 
         {rows.length ? (
@@ -101,7 +76,7 @@ export default async function ExportsHubPage() {
           <div className="cms-empty-state">
             <span>Exports</span>
             <h2>Export pages are being prepared</h2>
-            <p>Published export market pages will appear here automatically.</p>
+            <p>Contact us for availability in your country.</p>
           </div>
         )}
       </div>

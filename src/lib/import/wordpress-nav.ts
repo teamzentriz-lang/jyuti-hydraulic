@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { getDb } from "@/db";
 import { navLinks } from "@/db/schema";
-import { buildCatalogNavItems } from "@/lib/cms/product-nav";
+import { buildCatalogNavItems } from "@/lib/cms/catalogue-tree";
 import type { NavItem } from "@/lib/cms/site";
 import { normalizePath, publicPath, siteOrigin } from "@/lib/paths";
 import type { WpMenuNode } from "@/lib/import/wordpress-client";

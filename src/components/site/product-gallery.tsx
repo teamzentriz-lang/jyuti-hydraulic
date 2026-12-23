@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 export type ProductGalleryImage = {
   id: string;
@@ -10,6 +10,7 @@ export type ProductGalleryImage = {
 
 export function ProductGallery({ images }: { images: ProductGalleryImage[] }) {
   const [active, setActive] = useState(0);
+  const viewer = useRef<HTMLDialogElement>(null);
   const current = images[active] ?? images[0];
   if (!current) return null;
 
@@ -34,10 +35,22 @@ export function ProductGallery({ images }: { images: ProductGalleryImage[] }) {
           ))}
         </div>
       ) : null}
-      <div className="product-gallery__stage">
+      <button type="button" className="product-gallery__stage" aria-label={"Enlarge " + current.alt}
+        onClick={() => viewer.current?.showModal()}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={current.src} alt={current.alt} />
-      </div>
+        <span className="photo-expand" aria-hidden="true">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/>
+          </svg>
+        </span>
+      </button>
+      <dialog ref={viewer} className="photo-viewer" aria-label={current.alt}
+        onClick={event => { if (event.target === viewer.current) viewer.current.close(); }}>
+        <button type="button" onClick={() => viewer.current?.close()} aria-label="Close image">×</button>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={current.src} alt={current.alt} />
+      </dialog>
     </div>
   );
 }
