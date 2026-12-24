@@ -1328,10 +1328,14 @@ html.is-navigating a[href] {
 .site-footer__news-ok {
   color: #b7f0c8;
 }
+.site-footer__social,
+.site-footer__bar {
+  padding-right: 12rem;
+}
 .site-footer__bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 1rem;
   border-top: 1px solid rgba(255, 255, 255, 0.12);
   padding-block: 1rem 1.3rem;
@@ -1341,12 +1345,24 @@ html.is-navigating a[href] {
   color: rgba(255, 255, 255, 0.62);
   font-size: 0.82rem;
 }
-.site-header__social {
+@media (max-width: 1023px) {
+  .site-footer__social,
+  .site-footer__bar {
+    padding-right: 4.5rem;
+  }
+}
+.site-footer__social {
+  flex-wrap: wrap;
+  padding-bottom: 1rem;
+}
+.site-header__social,
+.site-footer__social {
   display: flex;
   align-items: center;
   gap: 0.35rem;
 }
-.site-header__social a {
+.site-header__social a,
+.site-footer__social a {
   display: grid;
   width: 1.75rem;
   height: 1.75rem;
@@ -1356,8 +1372,11 @@ html.is-navigating a[href] {
   color: white;
   transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease;
 }
-.site-header__social a:hover,
-.site-header__social a:focus-visible {
+.site-footer__social a {
+  width: 44px;
+  height: 44px;
+}
+.public-site :is(.site-header__social, .site-footer__social) a:is(:hover, :focus-visible) {
   border-color: var(--color-signal);
   background: var(--color-signal);
   color: white;
