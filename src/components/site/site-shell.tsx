@@ -37,7 +37,9 @@ function socialLinks(site: SiteContext) {
   if (site.settings.linkedinUrl)
     fallback.push({ network: "LinkedIn", url: site.settings.linkedinUrl });
 
-  const configured = fromFooter.length ? fromFooter : fallback;
+  const configured = (fromFooter.length ? fromFooter : fallback).filter(
+    item => !/^https?:\/\/(?:www\.)?facebook\.com\/?$/i.test(item.url.trim()),
+  );
   const required: { network: string; url: string }[] = [
     { network: "YouTube", url: "https://www.youtube.com/@jyotihydraulic" },
     { network: "Facebook", url: "https://www.facebook.com/p/Jyoti-Hydraulic-100092628810438/" },
@@ -291,6 +293,9 @@ export async function SiteShell({
               <NewsletterForm />
             </div>
           ) : null}
+        </div>
+        <div className="site-container">
+          <SocialIcons links={social} className="site-footer__social" />
         </div>
         <div className="site-container site-footer__bar">
           <p>{copyright} · <Link href="/privacy/">Privacy</Link></p>
