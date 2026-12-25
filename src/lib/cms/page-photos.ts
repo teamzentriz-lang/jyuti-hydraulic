@@ -4,6 +4,15 @@ export function pagePhotoId(html: string) {
   return html.match(/<img\b[^>]*?\ssrc=["']\/api\/media\/([a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12})\/?["']/i)?.[1] ?? null;
 }
 
+// Promote only a standalone lead photo. Leave linked machines and captions intact.
+export function categoryLeadPhoto(html: string) {
+  const first = /<img\b[^>]*>/i.exec(html);
+  if (!first || !/(?:^|<\/p>)\s*$/i.test(html.slice(0, first.index))) return null;
+  const id = pagePhotoId(first[0]);
+  if (!id) return null;
+  return { src: `/api/media/${id}`, body: html.replace(first[0], "").trim() };
+}
+
 export function cleanPageMedia(html: string) {
   return html
     .replace(/<(iframe|video)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
