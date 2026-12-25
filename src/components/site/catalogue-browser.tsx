@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { ClientRail } from "./client-rail";
+import { ProductGallery } from "./product-gallery";
+import { categoryLeadPhoto } from "@/lib/cms/page-photos";
 import { useMemo, useState, type CSSProperties } from "react";
 import { Breadcrumbs } from "@/components/site/breadcrumbs";
 import { AboutFaq } from "@/components/site/about-faq";
@@ -98,8 +101,11 @@ export function CatalogueBrowser({
       : visible;
 
   const summaryCopy = cleanPublicExcerpt(summary ?? "", 420);
-  const bodyMarkup = body?.trim() ?? "";
-  const hasBottomContent = Boolean(bodyMarkup || summaryCopy);
+  const standalone = linked && !cards.length;
+  const lead = standalone ? categoryLeadPhoto(body ?? "") : null;
+  const photo = standalone ? lead?.src ?? bannerImageUrl : undefined;
+  const bodyMarkup = lead?.body ?? body?.trim() ?? "";
+  const hasBottomContent = Boolean(bodyMarkup || summaryCopy || photo);
   const contentSection = hasBottomContent ? (
     <section className="catalogue-bottom-content" aria-labelledby="cat-desc-title">
       <div className="catalogue-bottom-content__card">
@@ -107,6 +113,11 @@ export function CatalogueBrowser({
           <p className="eyebrow dark">Category Overview</p>
           <h2 id="cat-desc-title">About {title}</h2>
         </div>
+        {photo && (
+          <figure className="location-page__product-figure">
+            <ProductGallery images={[{ id: photo, src: photo, alt: title }]} />
+          </figure>
+        )}
         {!bodyMarkup && summaryCopy ? (
           <div className="catalogue-bottom-content__summary">
             <p>{summaryCopy}</p>
@@ -227,11 +238,13 @@ export function CatalogueBrowser({
                 );
               })}
             </ul>
-          ) : (
+          ) : query.trim() ? (
             <div className="catalogue-empty">
               <h2>No matching products</h2>
-              <p>Try another search, or publish products from the admin catalogue.</p>
+              <button type="button" className="site-btn-outline" onClick={() => setQuery("")}>Clear search</button>
             </div>
+          ) : hasBottomContent ? null : (
+            <Link href="/contact/" className="site-btn-outline">Contact us for product details</Link>
           )}
 
           {shown.length > batchSize && (
@@ -250,31 +263,7 @@ export function CatalogueBrowser({
           {contentSection}
         </div>
       </main>
-      {clientLogos.length ? (
-        <section className="clients-rail category-clients" aria-labelledby="category-clients-title">
-          <div className="site-container clients-rail__heading">
-            <p className="eyebrow dark">Trusted across industries</p>
-            <h2 id="category-clients-title">Our Clients</h2>
-          </div>
-          <div className="clients-rail__viewport">
-            <div className="clients-rail__track">
-              {[...clientLogos, ...clientLogos].map((client, index) => (
-                <div
-                  className="client-logo"
-                  key={`${client.name}-${index}`}
-                  aria-hidden={index >= clientLogos.length}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={client.logo}
-                    alt={index < clientLogos.length && !/^(?:logo|client|image)?$/i.test(client.name.trim()) ? client.name : ""}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      ) : null}
+      <ClientRail clientLogos={clientLogos} />
       {faqs.length ? (
         <section className="category-faq-section" aria-labelledby="category-faq-title">
           <div className="site-container">
