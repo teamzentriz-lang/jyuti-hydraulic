@@ -99,9 +99,6 @@ export async function StoryView({ content }: { content: PublishedContent }) {
                 <figcaption>{content.meta?.productLine || title}</figcaption>
               </figure>
             ) : null}
-            {content.kind === "location" && (
-              <p>Jyoti Hydraulic manufactures in Faridabad, Haryana. For a delivery estimate, share your site postcode, application and equipment specifications.</p>
-            )}
             <RichTextHtml html={content.body} className="product-prose rich-text" />
           </article>
           <aside className="product-quote-card" aria-labelledby="location-quote-title">
