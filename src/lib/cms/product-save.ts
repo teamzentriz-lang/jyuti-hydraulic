@@ -81,7 +81,8 @@ export const productScalarsSchema = z.object({
   brochureMediaId: optionalUuid,
   price: optionalText(80),
   stock: optionalText(80),
-  rating: z.number().int().min(1).max(5).nullable(),
+  rating: z.number().min(1).max(5).nullable(),
+  ratingCount: z.number().int().positive().max(2147483647).nullable(),
   shippingArea: optionalText(240),
   sortOrder: z.coerce.number().int().min(0).max(100000),
   isFeatured: z.boolean(),
@@ -99,6 +100,9 @@ export const productScalarsSchema = z.object({
   ogDescription: optionalText(500),
   ogImageId: optionalUuid,
   status: z.enum(["draft", "published"]),
+}).refine(data => data.ratingCount === null || data.rating !== null, {
+  path: ["rating"],
+  message: "Enter the average score or clear the rating count.",
 });
 
 export function readProductScalars(formData: FormData) {
@@ -139,6 +143,7 @@ export function readProductScalars(formData: FormData) {
     price: text("price") || null,
     stock: text("stock") || null,
     rating: text("rating") ? Number(text("rating")) : null,
+    ratingCount: text("ratingCount").trim() ? Number(text("ratingCount")) : null,
     shippingArea: text("shippingArea") || null,
     sortOrder: text("sortOrder") || "0",
     isFeatured: formData.get("isFeatured") === "on",
@@ -168,6 +173,8 @@ export function readProductScalars(formData: FormData) {
       summary: "Short summary",
       overview: "Overview content",
       enquiryEmail: "Enquiry email",
+      rating: "Product rating",
+      ratingCount: "Customer rating count",
     };
     throw new CmsError(
       `${labels[field] ?? field}: ${issue?.message ?? "check this field."}`,

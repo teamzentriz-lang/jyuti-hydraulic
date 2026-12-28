@@ -311,19 +311,33 @@ export function ProductForm({
                   />
                 </label>
                 <label>
-                  <span className={labelClass}>Product rating</span>
-                  <select
+                  <span className={labelClass}>Product rating (average out of 5)</span>
+                  <input
+                    type="number"
+                    min="1"
+                    max="5"
+                    step="any"
+                    placeholder="Not shown"
                     className={inputClass}
                     name="rating"
                     defaultValue={asText(initial.rating)}
-                  >
-                    <option value="">Not shown</option>
-                    {[1, 2, 3, 4, 5].map((rating) => (
-                      <option key={rating} value={rating}>
-                        {rating} star{rating === 1 ? "" : "s"}
-                      </option>
-                    ))}
-                  </select>
+                  />
+                </label>
+                <label>
+                  <span className={labelClass}>Customer rating count</span>
+                  <input
+                    type="number"
+                    min="1"
+                    max="2147483647"
+                    step="1"
+                    className={inputClass}
+                    name="ratingCount"
+                    defaultValue={asText(initial.ratingCount)}
+                  />
+                  <span className={helpClass}>
+                    Enter the number of genuine customer ratings collected for this product on this site.
+                    Leave blank if unknown. Both fields are needed for Google rating markup.
+                  </span>
                 </label>
                 <label>
                   <span className={labelClass}>Shipping area</span>

@@ -4576,6 +4576,8 @@ html:has(.certificate-viewer[open]) {
 }
 .product-summary__rating {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: 0.45rem;
   margin-top: 1rem;

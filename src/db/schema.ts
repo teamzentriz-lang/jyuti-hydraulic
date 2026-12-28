@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -637,7 +638,8 @@ export const products = pgTable(
     }),
     price: text("price"),
     stock: text("stock"),
-    rating: integer("rating"),
+    rating: doublePrecision("rating"),
+    ratingCount: integer("rating_count"),
     shippingArea: text("shipping_area"),
     isFeatured: boolean("is_featured").notNull().default(false),
     isActive: boolean("is_active").notNull().default(true),

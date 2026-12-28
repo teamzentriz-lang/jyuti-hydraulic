@@ -99,6 +99,7 @@ export type PublishedContent = {
   modelNumber?: string | null;
   stock?: string | null;
   rating?: number | null;
+  ratingCount?: number | null;
   shippingArea?: string | null;
   hero?: MediaItem | null;
   cover?: MediaItem | null;
@@ -779,6 +780,7 @@ export async function buildPublishedContent(
       modelNumber: row.modelNumber,
       stock: row.stock,
       rating: row.rating,
+      ratingCount: row.ratingCount,
       shippingArea: row.shippingArea,
       specs: extras.specs,
       gallery: productGallery,

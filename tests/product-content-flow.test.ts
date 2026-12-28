@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readProductScalars } from "../src/lib/cms/product-save";
+import { productAggregateRating } from "../src/lib/cms/product-rating";
 import { sanitizeRichText } from "../src/lib/sanitize";
 import {
   linkedArticlePaths,
@@ -31,6 +32,27 @@ test("city pages use the first WordPress photo and clean Elementor heading varia
 test("export media cleanup leaves the surrounding article and real headings intact", () => {
   const html = '<h2>Specifications</h2><video src="movie.mp4"></video><iframe src="clip"></iframe><p>inquiry now</p><p>Stroke 80 mm.</p>';
   assert.equal(cleanPageMedia(html), "<h2>Specifications</h2><p>Stroke 80 mm.</p>");
+});
+
+test("product rating markup uses the submitted customer count and average", () => {
+  const saved = readProductScalars(productForm({ rating: "4.75", ratingCount: "12" }));
+  assert.deepEqual(productAggregateRating(saved.rating, saved.ratingCount), {
+    "@type": "AggregateRating", ratingValue: 4.75, ratingCount: 12, bestRating: 5, worstRating: 1,
+  });
+  const old = readProductScalars(productForm({ rating: "5" }));
+  assert.equal(old.ratingCount, null);
+  assert.equal(productAggregateRating(old.rating, old.ratingCount), undefined);
+  assert.equal(productAggregateRating(null, 2), undefined);
+  assert.equal(productAggregateRating(5, 0), undefined);
+});
+
+test("CMS rejects invalid averages and unpaired or invalid counts", () => {
+  for (const count of ["0", "-1", "1.5", "2147483648", "invalid"]) {
+    assert.throws(() => readProductScalars(productForm({ rating: "5", ratingCount: count })), /Customer rating count/);
+  }
+  for (const rating of ["", "0", "5.1"]) {
+    assert.throws(() => readProductScalars(productForm({ rating, ratingCount: "3" })), /Product rating/);
+  }
 });
 
 function productForm(overrides: Record<string, string> = {}) {
