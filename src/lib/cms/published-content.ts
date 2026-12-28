@@ -2,6 +2,7 @@ import { loadCatalogueTree } from "./catalogue-tree";
 import { isAboutPath, savedAbout, type AboutContent } from "./about";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
+import { publicProductColumns } from "@/db/product-details";
 import { classifyDatabaseError } from "@/db/errors";
 import {
   exportPages,
@@ -667,7 +668,7 @@ export async function buildPublishedContent(
 
   if (kind === "product") {
     const [row] = await db
-      .select()
+      .select(publicProductColumns)
       .from(products)
       .where(eq(products.id, entityId))
       .limit(1);
