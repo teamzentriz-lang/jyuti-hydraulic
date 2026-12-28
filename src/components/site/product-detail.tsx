@@ -3,6 +3,7 @@ import { Award, FileText, Mail, Star } from "lucide-react";
 import { Breadcrumbs } from "@/components/site/breadcrumbs";
 import { ProductCard } from "@/components/site/product-card";
 import { ProductGallery } from "@/components/site/product-gallery";
+import { productAggregateRating } from "@/lib/cms/product-rating";
 import { ProductTabs } from "@/components/site/product-tabs";
 import { QuoteForm } from "@/components/site/quote-form";
 import { RichTextHtml } from "@/components/site/rich-text-html";
@@ -242,9 +243,11 @@ export async function ProductDetail({
     src: mediaDeliveryUrl(item),
     alt: item.alt || title,
   }));
+  const aggregateRating = productAggregateRating(content.rating, content.ratingCount);
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "Product",
+    aggregateRating,
     name: title,
     description: lead || undefined,
     image: imageUrl,
@@ -562,18 +565,23 @@ export async function ProductDetail({
           {content.rating ? (
             <div
               className="product-summary__rating"
-              aria-label={`${content.rating} out of 5 stars`}
             >
               <span>Rating:</span>
               <span aria-hidden="true">
-                {Array.from({ length: content.rating }, (_, index) => (
-                  <Star
-                    key={index}
-                    className="h-4 w-4 fill-amber-400 text-amber-400"
-                  />
+                {Array.from({ length: 5 }, (_, index) => (
+                  <span key={index} className="relative">
+                    <Star className="h-4 w-4 text-amber-400" />
+                    <span className="absolute inset-y-0 left-0 overflow-hidden"
+                      style={{ width: `${Math.min(1, Math.max(0, (content.rating ?? 0) - index)) * 100}%` }}>
+                      <Star className="h-4 w-4 max-w-none fill-amber-400 text-amber-400" />
+                    </span>
+                  </span>
                 ))}
               </span>
               <strong>{content.rating} of 5</strong>
+              {aggregateRating && (
+                <span>({aggregateRating.ratingCount} {aggregateRating.ratingCount === 1 ? "rating" : "ratings"})</span>
+              )}
             </div>
           ) : null}
           {productInfo.length ? (
