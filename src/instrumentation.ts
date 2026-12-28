@@ -13,13 +13,20 @@ export async function register() {
 
   if (process.env.NODE_ENV !== "production" ||
       process.env.NEXT_PHASE === "phase-production-build" ||
-      process.env.VERCEL || !process.env.DATABASE_URL ||
-      process.env.SKIP_WP_REPAIR === "1") return;
+      process.env.VERCEL || !process.env.DATABASE_URL) return;
 
   const { siteOrigin } = await import("./lib/paths");
   if (!/^https?:\/\/(www\.)?jyotihydraulic\.com$/i.test(siteOrigin())) return;
+  const { getDb, withDatabaseRetry } = await import("./db");
   try {
-    const { getDb, withDatabaseRetry } = await import("./db");
+    const { ensureProductDetails } = await import("./db/product-details");
+    await withDatabaseRetry(() => ensureProductDetails(getDb()));
+  } catch (error) {
+    const cause = (error as { cause?: { code?: string } }).cause;
+    console.error("[product-details] Run npm run db:migrate-product-details", cause?.code ?? (error as Error).name);
+  }
+  if (process.env.SKIP_WP_REPAIR === "1") return;
+  try {
     const { repairDecemberImport } = await import("./db/repair-december");
     const result = await withDatabaseRetry(() => repairDecemberImport(getDb()));
     console.info("[wp-dec22]", result);
