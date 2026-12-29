@@ -556,7 +556,9 @@ export async function saveResourceAction(
     }
     revalidatePublicSite(resource === "products" || resource === "product-categories" ? [] : publicPaths);
     revalidatePath("/admin");
-    redirect(`${adminHref(resource, id)}?saved=1`);
+    const draftStamp = String(formData.get("_newDraftStamp") ?? "");
+    const created = !existingId && /^\d{13}$/.test(draftStamp) ? `&createdDraft=${draftStamp}` : "";
+    redirect(`${adminHref(resource, id)}?saved=1${created}`);
   } catch (error) {
     unstable_rethrow(error);
     return { error: toCmsMessage(error) };

@@ -40,7 +40,7 @@ function capture(form: HTMLFormElement): DraftSnapshot {
     values[element.name] ??= [];
   }
   for (const [name, value] of data.entries()) {
-    if (typeof value === "string") (values[name] ??= []).push(value);
+    if (name !== "_newDraftStamp" && typeof value === "string") (values[name] ??= []).push(value);
   }
   return { version: 1, updatedAt: Date.now(), values };
 }
@@ -72,6 +72,7 @@ function restore(form: HTMLFormElement, snapshot: DraftSnapshot) {
       continue;
     if (!element.name || element.type === "file" || element.type === "password")
       continue;
+    if (["id", "resource", "_newDraftStamp"].includes(element.name)) continue;
     const values = snapshot.values[element.name] ?? [];
     if (
       element instanceof HTMLInputElement &&
@@ -109,6 +110,9 @@ export function FormDraftGuard({
 }) {
   const [status, setStatus] = useState<"idle" | "saved" | "restored">("idle");
   const dirtyRef = useRef(false);
+  const newDraft = storageKey === "cms:posts-draft:new" || storageKey === "cms:product-draft:new";
+  const stampRef = useRef<HTMLInputElement>(null);
+  const [available, setAvailable] = useState<DraftSnapshot | null>(null);
   const submittingRef = useRef(false);
   const onRestoreRef = useRef(onRestore);
 
@@ -127,19 +131,31 @@ export function FormDraftGuard({
     // timestamp, so treating it as recoverable here would restore the old
     // values over the freshly saved record. Only recover drafts on a normal
     // revisit; a successful save is the source of truth.
-    const saveCompleted = new URLSearchParams(window.location.search).has(
-      "saved",
-    );
+    const params = new URLSearchParams(window.location.search);
+    const saveCompleted = params.get("saved") === "1";
     const existing = saveCompleted ? null : readSnapshot(storageKey);
+    let recoveryTimer = 0;
     if (saveCompleted) {
+      // Creation redirects to an ID-based edit URL. Clear only the submitted
+      // snapshot, never a newer draft saved in a different tab.
+      const created = params.get("createdDraft");
+      const createKey = storageKey.replace(/:[^:]+$/, ":new");
+      if (created && String(readSnapshot(createKey)?.updatedAt) === created) {
+        window.localStorage.removeItem(createKey);
+      }
       window.localStorage.removeItem(storageKey);
       dirtyRef.current = false;
+    } else if (newDraft && existing) {
+      const resource = form.querySelector<HTMLInputElement>('input[name="resource"]')?.value;
+      if (existing.values.resource?.[0] === resource && !existing.values.id?.[0]) {
+        recoveryTimer = window.setTimeout(() => setAvailable(existing), 0);
+      }
     } else if (
       existing &&
       (!Number.isFinite(serverTimestamp) ||
         existing.updatedAt > serverTimestamp)
     ) {
-      window.setTimeout(() => {
+      recoveryTimer = window.setTimeout(() => {
         restore(form, existing);
         onRestoreRef.current?.(existing.values);
         dirtyRef.current = true;
@@ -150,12 +166,12 @@ export function FormDraftGuard({
     }
 
     let timer = 0;
-    const save = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
+    const persist = () => {
+        timer = 0;
         const snapshot = capture(form);
         try {
           window.localStorage.setItem(storageKey, JSON.stringify(snapshot));
+          if (stampRef.current) stampRef.current.value = String(snapshot.updatedAt);
           form.dataset.cmsDraft = JSON.stringify(snapshot.values);
           dirtyRef.current = true;
           setStatus("saved");
@@ -164,9 +180,18 @@ export function FormDraftGuard({
           // remains usable and the navigation warning still protects edits.
           dirtyRef.current = true;
         }
-      }, 250);
+    };
+    const save = () => {
+      window.clearTimeout(recoveryTimer);
+      setAvailable(null);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(persist, 250);
     };
     const submit = () => {
+      if (timer) {
+        window.clearTimeout(timer);
+        persist();
+      }
       submittingRef.current = true;
     };
     const beforeUnload = (event: BeforeUnloadEvent) => {
@@ -184,7 +209,7 @@ export function FormDraftGuard({
       if (!target || target.getAttribute("target") === "_blank") return;
       if (
         !window.confirm(
-          "You have unsaved product changes. Leave this page? Your local draft will remain available.",
+          "You have unsaved changes. Leave this page? Your local draft will remain available.",
         )
       ) {
         event.preventDefault();
@@ -197,6 +222,7 @@ export function FormDraftGuard({
     window.addEventListener("beforeunload", beforeUnload);
     document.addEventListener("click", protectLinks, true);
     return () => {
+      window.clearTimeout(recoveryTimer);
       window.clearTimeout(timer);
       form.removeEventListener("input", save);
       form.removeEventListener("change", save);
@@ -204,7 +230,7 @@ export function FormDraftGuard({
       window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("click", protectLinks, true);
     };
-  }, [formRef, serverUpdatedAt, storageKey]);
+  }, [formRef, serverUpdatedAt, storageKey, newDraft]);
 
   useEffect(() => {
     if (!pending) submittingRef.current = false;
@@ -215,6 +241,17 @@ export function FormDraftGuard({
       className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-navy"
       role="status"
     >
+      {newDraft && <input type="hidden" ref={stampRef} name="_newDraftStamp" />}
+      {available && (
+        <button type="button" className="font-semibold underline" onClick={() => {
+          if (!formRef.current) return;
+          restore(formRef.current, available);
+          onRestoreRef.current?.(available.values);
+          dirtyRef.current = true;
+          setAvailable(null);
+          setStatus("restored");
+        }}>Restore draft</button>
+      )}
       <span>
         {status === "restored"
           ? "Recovered your unsaved local draft."
@@ -222,7 +259,7 @@ export function FormDraftGuard({
             ? "Unsaved changes backed up on this device."
             : "Draft protection is on. Changes are backed up on this device."}
       </span>
-      {status !== "idle" ? (
+      {available || status !== "idle" ? (
         <button
           type="button"
           className="font-semibold underline"
@@ -230,6 +267,7 @@ export function FormDraftGuard({
             window.localStorage.removeItem(storageKey);
             delete formRef.current?.dataset.cmsDraft;
             dirtyRef.current = false;
+            setAvailable(null);
             setStatus("idle");
           }}
         >
