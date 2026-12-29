@@ -550,6 +550,8 @@ export const resources: Record<ResourceKey, ResourceConfig> = {
     tableColumns: [
       { key: "title", label: "Title" },
       { key: "path", label: "Path" },
+      { key: "rating", label: "Rating / 5" },
+      { key: "ratingCount", label: "Customer ratings" },
       { key: "status", label: "Status" },
       { key: "updatedAt", label: "Updated" },
     ],

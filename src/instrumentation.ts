@@ -21,6 +21,8 @@ export async function register() {
   try {
     const { ensureProductDetails } = await import("./db/product-details");
     await withDatabaseRetry(() => ensureProductDetails(getDb()));
+    const { applyVerifiedRatings } = await import("./db/verified-ratings");
+    console.info("[product-ratings]", await withDatabaseRetry(() => applyVerifiedRatings(getDb())));
   } catch (error) {
     const cause = (error as { cause?: { code?: string } }).cause;
     console.error("[product-details] Run npm run db:migrate-product-details", cause?.code ?? (error as Error).name);

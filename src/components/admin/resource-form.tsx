@@ -128,7 +128,7 @@ export function ResourceForm({
   }
 
   return (
-    <form ref={formRef} action={action} className="space-y-6" onChange={inheritsSocialMeta ? (event) => {
+    <form ref={formRef} action={action} autoComplete={resource === "posts" && !id ? "off" : undefined} className="space-y-6" onChange={inheritsSocialMeta ? (event) => {
       const field = event.target;
       if (field instanceof HTMLInputElement && field.name === "seoTitle") setSeoTitle(field.value);
       if (field instanceof HTMLTextAreaElement && field.name === "seoDescription") setSeoDescription(field.value);
