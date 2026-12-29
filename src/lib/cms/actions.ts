@@ -157,6 +157,22 @@ async function assertNoParentCycle(
   }
 }
 
+export async function updateMissingRatings() {
+  const actor = await requireUser();
+  await requireSuperAdmin();
+  const { fillMissingRatings } = await import("@/db/verified-ratings");
+  let updated: number;
+  try {
+    updated = await fillMissingRatings(getDb(), actor.id);
+  } catch (error) {
+    unstable_rethrow(error);
+    redirect("/admin/products/?error=Could+not+save+ratings.+Refresh+and+retry.");
+  }
+  revalidatePath("/admin/products");
+  revalidatePublicSite();
+  redirect(`/admin/products/?ratingsUpdated=${updated}`);
+}
+
 export async function saveResourceAction(
   _prev: ActionState,
   formData: FormData,

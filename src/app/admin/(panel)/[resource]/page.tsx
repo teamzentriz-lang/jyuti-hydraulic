@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { getDb } from "@/db";
+import { ratingAudit } from "@/db/verified-ratings";
+import { updateMissingRatings } from "@/lib/cms/actions";
 import { notFound, redirect } from "next/navigation";
 import { MediaListThumb } from "@/components/admin/media-list-thumb";
 import { MediaUploader } from "@/components/admin/media-uploader";
@@ -23,7 +26,7 @@ export default async function ResourceListPage({
   searchParams,
 }: {
   params: Promise<{ resource: string }>;
-  searchParams: Promise<{ q?: string; page?: string; error?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; error?: string; ratingsUpdated?: string }>;
 }) {
   const [{ resource: key }, query] = await Promise.all([params, searchParams]);
   if (!isResourceKey(key)) notFound();
@@ -31,6 +34,8 @@ export default async function ResourceListPage({
   const user = await requireUser();
   if (!canAccessResource(user, key) || (key === "users" && user.systemRole !== "super_admin")) redirect("/admin/");
   const canEdit = hasPermission(user, permissionForResource(key));
+  const ratings = key === "products" && user.systemRole === "super_admin"
+    ? await ratingAudit(getDb()) : null;
 
   const page = Number(query.page ?? "1");
   const result = await listRecords(key, { q: query.q, page: Number.isFinite(page) ? page : 1, user });
@@ -52,6 +57,23 @@ export default async function ResourceListPage({
         }
       />
       {query.error ? <Notice tone="error">{query.error}</Notice> : null}
+      {ratings && (
+        <section className="mb-4 rounded-lg border border-line bg-white p-4 text-sm">
+          {query.ratingsUpdated && /^\d+$/.test(query.ratingsUpdated) && (
+            <Notice tone="ok">Updated ratings for {query.ratingsUpdated} products.</Notice>
+          )}
+          <h2 className="font-semibold text-navy">Bulk ratings · All {ratings.total} products</h2>
+          <p>{ratings.confirmed} products show 5/5 from 5 ratings. Existing scores and counts are preserved.</p>
+          {ratings.pending === 0 ? <p>No missing ratings to fill.</p> : (
+              <form action={updateMissingRatings} className="mt-2">
+                <p className="mb-2">Applies across all pages, including drafts, regardless of search. Use only if each product has five verified five-star ratings.</p>
+                <button type="submit" className="rounded-md bg-navy px-4 py-2 font-semibold text-white">
+                  Set 5/5 from 5 ratings on {ratings.pending} missing entries
+                </button>
+              </form>
+            )}
+        </section>
+      )}
       {key === "media" && canEdit ? <MediaUploader driver={currentStorageDriver()} /> : null}
       <form className="mb-4 flex gap-2" action={`/admin/${key}/`}>
         <input
